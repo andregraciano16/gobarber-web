@@ -26,7 +26,7 @@ const Toast: React.FC<ToastProps> = ({ message, style }) => {
     }, 3000);
 
     return () => {
-      clearImmediate(timer);
+      clearTimeout(timer);
     };
 
   }, [removeToast, message.id]);
