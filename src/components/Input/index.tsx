@@ -1,49 +1,50 @@
-import React, { InputHTMLAttributes, useEffect, useRef, useState, useCallback } from 'react';
-import { IconBaseProps } from 'react-icons';
+import { useRef, useState, useCallback } from 'react';
+import type { CSSProperties, ComponentType, FocusEvent, InputHTMLAttributes } from 'react';
+import type { IconBaseProps } from 'react-icons';
 import { FiAlertCircle } from 'react-icons/fi';
-import { useField } from '@unform/core';
+import { useFormContext } from 'react-hook-form';
 
 import { Container, Error } from './styles';
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   name: string;
-  containerStyle?: object;
-  icon?: React.ComponentType<IconBaseProps>;
+  containerStyle?: CSSProperties;
+  icon?: ComponentType<IconBaseProps>;
 }
 
-const Input: React.FC<InputProps> = ({name, containerStyle = {}, icon: Icon, ...rest}) => {
+const Input = ({ name, containerStyle = {}, icon: Icon, ...rest }: InputProps) => {
 
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const [ isFocused, setIsFocused ] = useState(false);
   const [ isFilled, setIsFilled ] = useState(false);
 
-  const { fieldName, defaultValue, error, registerField } = useField(name);
+  const { register, formState: { errors } } = useFormContext();
+  const error = errors[name]?.message as string | undefined;
 
-  const handleInputBlur = useCallback(() => {
+  const { ref, onBlur, ...field } = register(name);
+
+  const handleInputBlur = useCallback((event: FocusEvent<HTMLInputElement>) => {
+    onBlur(event);
     setIsFocused(false);
     setIsFilled(!!inputRef.current?.value);
-  }, []);
+  }, [onBlur]);
 
   const handleInputFocus = useCallback(() => {
     setIsFocused(true);
   }, []);
 
-  useEffect(() => {
-    registerField({
-      name: fieldName,
-      ref: inputRef.current,
-      path: 'value',
-    });
-  }, [ fieldName, registerField ]);
-
   return (
-    <Container style={containerStyle} isErrored={ !!error } isFilled={ isFilled } isFocused={ isFocused } >
+    <Container style={containerStyle} $isErrored={ !!error } $isFilled={ isFilled } $isFocused={ isFocused } >
       { Icon && <Icon size={20} />}
       <input
+        {...rest}
+        {...field}
         onFocus={ handleInputFocus }
         onBlur={ handleInputBlur }
-        defaultValue={ defaultValue }
-        ref={inputRef} { ...rest } />
+        ref={(element) => {
+          ref(element);
+          inputRef.current = element;
+        }} />
         { error &&
           <Error title={error}>
             <FiAlertCircle color="c53030" size={20} />

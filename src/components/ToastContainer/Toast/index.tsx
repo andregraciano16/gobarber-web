@@ -1,12 +1,12 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
+import { FiAlertCircle, FiXCircle, FiCheckCircle, FiInfo } from 'react-icons/fi';
 
 import { Container } from './styles';
-import { FiAlertCircle, FiXCircle, FiCheckCircle, FiInfo } from 'react-icons/fi';
-import { ToastMessage, useToast } from '../../../hooks/toast';
+import { useToast } from '../../../hooks/toast';
+import type { ToastMessage } from '../../../hooks/toast';
 
 interface ToastProps {
   message: ToastMessage;
-  style: object;
 }
 
 const icons = {
@@ -15,7 +15,7 @@ const icons = {
   success: <FiCheckCircle size={24} />
 };
 
-const Toast: React.FC<ToastProps> = ({ message, style }) => {
+const Toast = ({ message }: ToastProps) => {
 
   const { removeToast } = useToast();
 
@@ -26,16 +26,17 @@ const Toast: React.FC<ToastProps> = ({ message, style }) => {
     }, 3000);
 
     return () => {
-      clearImmediate(timer);
+      clearTimeout(timer);
     };
 
   }, [removeToast, message.id]);
 
   return (
 
-    <Container type={message.type}
-      hasDescription={Number(!!message.description)}
-      style={style}>
+    <Container $type={message.type}
+      $hasDescription={!!message.description}
+      $leaving={!!message.leaving}
+      data-testid="toast">
       { icons[message.type || 'info']}
       <FiAlertCircle size={20} />
 

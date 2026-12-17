@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useState, useContext } from 'react';
+import { createContext, useCallback, useState, useContext } from 'react';
+import type { ReactNode } from 'react';
 import api from '../services/api';
 
 interface User {
@@ -27,7 +28,7 @@ interface AuthContextData {
 
 const AuthContext = createContext<AuthContextData>({} as AuthContextData);
 
-const AuthProvider: React.FC = ({ children }) => {
+const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const [ data, setData ] = useState<AuthState>(() => {
 
@@ -42,7 +43,7 @@ const AuthProvider: React.FC = ({ children }) => {
     return {} as AuthState;
   });
 
-  const signIn = useCallback(async ({ email, password }) => {
+  const signIn = useCallback(async ({ email, password }: SignInCredentials) => {
     const response = await api.post('sessions', {
       email,
       password,
@@ -62,6 +63,7 @@ const AuthProvider: React.FC = ({ children }) => {
 
     localStorage.removeItem('@GoBarder:token');
     localStorage.removeItem('@GoBarber:user');
+    delete api.defaults.headers.authorization;
 
     setData({} as AuthState);
 

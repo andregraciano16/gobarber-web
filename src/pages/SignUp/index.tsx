@@ -1,48 +1,39 @@
-import React, { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 import { FiUser, FiMail, FiLock, FiArrowLeft } from 'react-icons/fi';
-import * as Yup from 'yup';
-import { Link, useHistory } from 'react-router-dom';
-
-import getValidationErrors from '../../utils/getValidationErros';
+import { FormProvider, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Link, useNavigate } from 'react-router-dom';
 
 import logoImg from '../../assets/logo.svg';
 
 import Input from '../../components/Input';
 import Button from '../../components/Button';
-import { FormHandles } from '@unform/core';
-import { Form } from '@unform/web';
 import api from '../../services/api';
 import { useToast } from '../../hooks/toast';
 
 import { Container, Content, AnimationContainer, Background } from './styles';
 
-interface SignUpFormData {
-  name: string;
-  email: string;
-  password: string;
-}
+const schema = z.object({
+  name: z.string().min(1, 'Nome obrigatório'),
+  email: z.string().min(1, 'E-mail obrigatório').email('Digite um e-mail válido'),
+  password: z.string().min(6, 'No minimo 6 dígitos'),
+});
 
-const SignUp: React.FC = () => {
+type SignUpFormData = z.infer<typeof schema>;
 
-  const formRef = useRef<FormHandles>(null);
+const SignUp = () => {
+
+  const methods = useForm<SignUpFormData>({
+    resolver: zodResolver(schema),
+    defaultValues: { name: '', email: '', password: '' },
+  });
 
   const { addToast } = useToast();
-  const history =  useHistory();
+  const navigate = useNavigate();
 
   const handleSubmit = useCallback(async (data: SignUpFormData) => {
     try {
-      formRef.current?.setErrors({});
-
-      const schema = Yup.object().shape({
-        name: Yup.string().required('Nome obrigatório'),
-        email: Yup.string().email('Digite um e-mail válido').required('E-mail obrigatório'),
-        password: Yup.string().min(6, 'No minimo 6 dígitos'),
-      });
-
-      await schema.validate(data, {
-        abortEarly: false,
-      });
-
       await api.post('/users', data);
 
       addToast({
@@ -50,21 +41,16 @@ const SignUp: React.FC = () => {
         title: 'Cadastro realizado!',
         description: 'Você já pode fazer seu logon no GoBarber'
       });
-      history.push('/');
+      navigate('/');
 
-    } catch (err) {
-      if (err instanceof Yup.ValidationError) {
-        const errors = getValidationErrors(err);
-        formRef.current?.setErrors(errors);
-        return ;
-      }
+    } catch {
       addToast({
         type: 'error',
         title: 'Erro no cadastro',
         description: 'Ocorreu um erro ao fazer cadastro, tente novamente'
       });
     }
-  }, [addToast, history]);
+  }, [addToast, navigate]);
 
   return (
     <Container>
@@ -73,27 +59,29 @@ const SignUp: React.FC = () => {
         <AnimationContainer>
           <img src={logoImg} alt="GoBaber" />
 
-          <Form ref={formRef} onSubmit={handleSubmit} >
-            <h1>Faça seu Cadastro</h1>
+          <FormProvider {...methods}>
+            <form onSubmit={methods.handleSubmit(handleSubmit)}>
+              <h1>Faça seu Cadastro</h1>
 
-            <Input
-              name="name"
-              icon={FiUser}
-              placeholder="Nome" />
+              <Input
+                name="name"
+                icon={FiUser}
+                placeholder="Nome" />
 
-            <Input
-              name="email"
-              icon={FiMail}
-              placeholder="E-mail" />
+              <Input
+                name="email"
+                icon={FiMail}
+                placeholder="E-mail" />
 
-            <Input
-              name="password"
-              icon={FiLock}
-              type="password"
-              placeholder="Senha" />
+              <Input
+                name="password"
+                icon={FiLock}
+                type="password"
+                placeholder="Senha" />
 
-            <Button type="submit">Cadstrar</Button>
-          </Form>
+              <Button type="submit">Cadastrar</Button>
+            </form>
+          </FormProvider>
 
           <Link to="/">
             <FiArrowLeft />

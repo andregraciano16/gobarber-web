@@ -1,5 +1,5 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
-import { uuid } from 'uuidv4';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import ToastContainer from '../components/ToastContainer';
 
@@ -8,6 +8,7 @@ export interface ToastMessage {
   type?: 'success' | 'error' | 'info';
   title: string;
   description?: string;
+  leaving?: boolean;
 }
 
 interface ToastContextData {
@@ -15,14 +16,25 @@ interface ToastContextData {
   removeToast(id: string): void;
 }
 
+export const TOAST_EXIT_DURATION = 300;
+
 const ToastContext = createContext<ToastContextData>({} as ToastContextData);
 
-const ToastProvider: React.FC = ({ children }) => {
+const ToastProvider = ({ children }: { children: ReactNode }) => {
 
   const [messages, setMessages] = useState<ToastMessage[]>([]);
+  const removalTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  useEffect(() => {
+    const timers = removalTimers.current;
+    return () => {
+      timers.forEach(timer => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   const addToast = useCallback(({type, title, description}: Omit<ToastMessage, 'id'>) => {
-    const id = uuid();
+    const id = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const toast = {
       id,
       type,
@@ -33,7 +45,15 @@ const ToastProvider: React.FC = ({ children }) => {
   }, []);
 
   const removeToast = useCallback((id: string) => {
-     setMessages(state => state.filter(message => message.id !== id));
+    setMessages(state =>
+      state.map(message =>
+        message.id === id ? { ...message, leaving: true } : message,
+      ),
+    );
+
+    setTimeout(() => {
+      setMessages(state => state.filter(message => message.id !== id));
+    }, TOAST_EXIT_DURATION);
   }, []);
 
   return (

@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect, useMemo } from 'react';
+import { useCallback, useState, useEffect, useMemo } from 'react';
 import { 
     Container, 
     Header, 
@@ -11,15 +11,17 @@ import {
     Section,
     Appointment
  } from './styles';
-import { isToday, format, parseISO } from 'date-fns';
-import ptBR from 'date-fns/locale/pt-BR';
+import { isToday, format, parseISO, isAfter } from 'date-fns';
+import { ptBR } from 'date-fns/locale/pt-BR';
 import logoImg from '../../assets/logo.svg';
 import { FiPower, FiClock } from 'react-icons/fi';
 import { useAuth } from '../../hooks/auth';
-import DayPicker,  { DayModifiers } from 'react-day-picker';
-import 'react-day-picker/lib/style.css';
+import { DayPicker } from 'react-day-picker';
+import { ptBR as dayPickerPtBR } from 'react-day-picker/locale';
+import 'react-day-picker/style.css';
+import axios from 'axios';
 import api from '../../services/api';
-import { isAfter } from 'date-fns/esm';
+import { useToast } from '../../hooks/toast';
 import { Link } from 'react-router-dom';
 
 interface MonthAvailabilityItem {
@@ -37,18 +39,34 @@ interface Appointment {
    } 
 }
 
-const Dashboard: React.FC = () => {
+const MONTHS = [
+    'Janeiro',
+    'Fevereiro',
+    'Março',
+    'Abril',
+    'Maio',
+    'Junho',
+    'Julho',
+    'Agosto',
+    'Setembro',
+    'Outubro',
+    'Novembro',
+    'Dezembro',
+];
+
+const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+
+const Dashboard = () => {
     const { signOut, user } = useAuth();
+    const { addToast } = useToast();
     
     const [selectDate, setSelectDate] = useState(new Date());
     const [currentMonth, setCurrentMonth] = useState(new Date());
     const [monthAvailability, setMonthAvailability] = useState<MonthAvailabilityItem[]>([]);
     const [appointments, setAppointments] = useState<Appointment[]>([]);
 
-    const handleDateChange = useCallback((day: Date, modifiers: DayModifiers) => {
-        if (modifiers.available && !modifiers.disabled) {
-            setSelectDate(day);
-        }
+    const handleDateChange = useCallback((day: Date) => {
+        setSelectDate(day);
     }, [])
     
     const handleMonthChange = useCallback((month: Date) => {
@@ -56,36 +74,62 @@ const Dashboard: React.FC = () => {
     }, []);
     
     useEffect(() => {
+        const controller = new AbortController();
+
         api.get(`/providers/${user.id}/month-availability`, {
             params: {
                 year: currentMonth.getFullYear(),
                 month:currentMonth.getMonth() + 1,
-            }
+            },
+            signal: controller.signal,
         }).then(response => {
             setMonthAvailability(response.data);
+        }).catch(err => {
+            if (axios.isCancel(err)) return;
+            setMonthAvailability([]);
+            addToast({
+                type: 'error',
+                title: 'Erro ao carregar disponibilidade',
+                description: 'Não foi possível carregar os dias disponíveis do mês',
+            });
         });
-    }, [currentMonth, user.id])
+
+        return () => controller.abort();
+    }, [currentMonth, user.id, addToast])
 
     useEffect(() => {
+        const controller = new AbortController();
+
         api.get<Appointment[]>('/appointments/me', {
             params: {
                 year: selectDate.getFullYear(),
                 month: selectDate.getMonth() + 1,
                 day: selectDate.getDate(),
             },
+            signal: controller.signal,
         })
-        .then(response => {  
+        .then(response => {
             const appointmentsFormatted = response.data.map(appointment => {
                 return {
                     ...appointment,
                     hourFormatted: format(parseISO(appointment.date), 'HH:mm')
                 }
-            });   
-                   
-            setAppointments(appointmentsFormatted);
-        });
-    }, [selectDate]);
+            });
 
+            setAppointments(appointmentsFormatted);
+        })
+        .catch(err => {
+            if (axios.isCancel(err)) return;
+            setAppointments([]);
+            addToast({
+                type: 'error',
+                title: 'Erro ao carregar agendamentos',
+                description: 'Não foi possível carregar os agendamentos do dia',
+            });
+        });
+
+        return () => controller.abort();
+    }, [selectDate, addToast]);
     const disabledDays = useMemo(() => {
         const dates = monthAvailability
             .filter(monthDay => monthDay.available === false)
@@ -224,30 +268,30 @@ const Dashboard: React.FC = () => {
                 </Schedule>
                 
                 <Calendar>
-                    <DayPicker  
-                        weekdaysShort={['D', 'S', 'T', 'Q', 'Q', 'S', 'S']}
-                        fromMonth={new Date()}
-                        disabledDays={[{ daysOfWeek:[0,6] }, ...disabledDays]}
-                        modifiers={{
-                            available: { daysOfWeek: [ 1, 2,3 ,4 ,5 ]}
-                        }}
+                    <DayPicker
+                        mode="single"
+                        required
+                        locale={dayPickerPtBR}
+                        navLayout="around"
+                        startMonth={new Date()}
+                        month={currentMonth}
                         onMonthChange={handleMonthChange}
-                        selectedDays={selectDate}
-                        onDayClick={handleDateChange}
-                        months={[
-                            'Janeiro',
-                            'Fevereiro',
-                            'Março',
-                            'Abril',
-                            'Maio',
-                            'Junho',
-                            'Julho',
-                            'Agosto',
-                            'Setembro',
-                            'Outubro',
-                            'Novembro',
-                            'Dezembro',
+                        selected={selectDate}
+                        onSelect={handleDateChange}
+                        disabled={[
+                            { dayOfWeek: [0, 6] },
+                            { before: new Date() },
+                            ...disabledDays,
                         ]}
+                        modifiers={{
+                            available: { dayOfWeek: [1, 2, 3, 4, 5] },
+                        }}
+                        modifiersClassNames={{ available: 'rdp-available' }}
+                        formatters={{
+                            formatWeekdayName: (date) => WEEKDAYS[date.getDay()],
+                            formatCaption: (date) =>
+                                `${MONTHS[date.getMonth()]} ${date.getFullYear()}`,
+                        }}
                     />
                 </Calendar>
             </Content>

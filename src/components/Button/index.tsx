@@ -1,4 +1,4 @@
-import React, { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes } from 'react';
 
 import { Container } from './styles';
 
@@ -6,7 +6,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean,
 };
 
-const Button: React.FC<ButtonProps> = ({ children, loading, ...rest} ) => (
+const Button = ({ children, loading, ...rest}: ButtonProps) => (
 
   <Container type="button" { ...rest}>
     {loading ? 'Carregando ...' : children}

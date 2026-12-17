@@ -1,9 +1,9 @@
-import styled, { css } from 'styled-components';
-import { animated } from 'react-spring';
+import styled, { css, keyframes } from 'styled-components';
 
 interface ContainerProps {
-  type?: 'success' | 'error' | 'info';
-  hasDescription: number;
+  $type?: 'success' | 'error' | 'info';
+  $hasDescription: boolean;
+  $leaving: boolean;
 }
 
 const toastTypeVariations = {
@@ -21,7 +21,29 @@ const toastTypeVariations = {
   `,
 };
 
-export const Container = styled(animated.div)<ContainerProps>`
+const enter = keyframes`
+  from {
+    right: -120%;
+    opacity: 0;
+  }
+  to {
+    right: 0%;
+    opacity: 1;
+  }
+`;
+
+const leave = keyframes`
+  from {
+    right: 0%;
+    opacity: 1;
+  }
+  to {
+    right: -120%;
+    opacity: 0;
+  }
+`;
+
+export const Container = styled.div<ContainerProps>`
   width: 360px;
 
   position: relative;
@@ -31,6 +53,8 @@ export const Container = styled(animated.div)<ContainerProps>`
 
   display: flex;
 
+  animation: ${enter} 0.3s ease-out;
+
   & + div {
     margin-top: 8px;
   }
@@ -38,7 +62,7 @@ export const Container = styled(animated.div)<ContainerProps>`
   background: #ebf8ff;
   color: #3172b7;
 
-  ${(props) => toastTypeVariations[props.type || 'info']}
+  ${(props) => toastTypeVariations[props.$type || 'info']}
 
   > svg {
     margin: 4px 12px 0 0;
@@ -65,7 +89,7 @@ export const Container = styled(animated.div)<ContainerProps>`
     color: inherit;
   }
 
-  ${ props => !props.hasDescription && css`
+  ${(props) => !props.$hasDescription && css`
     align-items: center;
 
     svg {
@@ -73,5 +97,8 @@ export const Container = styled(animated.div)<ContainerProps>`
     }
 
   `}
-`;
 
+  ${(props) => props.$leaving && css`
+    animation: ${leave} 0.3s ease-in forwards;
+  `}
+`;

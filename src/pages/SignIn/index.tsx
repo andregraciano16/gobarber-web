@@ -1,15 +1,13 @@
-import React, { useRef, useCallback } from 'react';
+import { useCallback } from 'react';
 import { FiLogIn, FiMail, FiLock } from 'react-icons/fi';
 
-import { Form } from '@unform/web';
-import { FormHandles } from '@unform/core';
-import * as Yup from 'yup';
-import { Link, useHistory } from 'react-router-dom';
+import { FormProvider, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../../hooks/auth';
 import { useToast } from '../../hooks/toast';
-
-import getValidationErrors from '../../utils/getValidationErros';
 
 import logoImg from '../../assets/logo.svg';
 
@@ -18,67 +16,58 @@ import Button from '../../components/Button';
 
 import { Container, Content, AnimationContainer, Background } from './styles';
 
-interface SignInFormData {
-  email: string;
-  password: string;
-}
+const schema = z.object({
+  email: z.string().min(1, 'E-mail obrigatório').email('Digite um e-mail válido'),
+  password: z.string().min(1, 'Senha obrigatória'),
+});
 
-const SignIn: React.FC = () => {
+type SignInFormData = z.infer<typeof schema>;
 
-  const formRef = useRef<FormHandles>(null);
+const SignIn = () => {
+
+  const methods = useForm<SignInFormData>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: '', password: '' },
+  });
 
   const { signIn } = useAuth();
   const { addToast } = useToast();
-  const history = useHistory();
+  const navigate = useNavigate();
 
   const handleSubmit = useCallback(
     async (data: SignInFormData) => {
       try {
-        formRef.current?.setErrors({});
-
-        const schema = Yup.object().shape({
-          email: Yup.string().email('Digite um e-mail válido').required('E-mail obrigatório'),
-          password: Yup.string().required('Senha obrigatória'),
-        });
-
-        await schema.validate(data, {
-          abortEarly: false,
-        });
-
         await signIn({
           email: data.email,
           password: data.password
         });
-        history.push('/dashboard')
-      } catch (err) {
-        if (err instanceof Yup.ValidationError) {
-          const errors = getValidationErrors(err);
-          formRef.current?.setErrors(errors);
-          return ;
-        }
+        navigate('/dashboard');
+      } catch {
         addToast({
           type: 'error',
           title: 'Erro na autenticação',
           description: 'Ocorreu um erro ao fazer login, cheque as credenciais'
         });
       }
-  }, [ signIn, addToast, history ]);
+  }, [ signIn, addToast, navigate ]);
   return (
     <Container>
       <Content>
         <AnimationContainer>
           <img src={logoImg} alt="GoBaber" />
 
-          <Form ref={formRef} onSubmit={handleSubmit}>
-            <h1>Faça seu login</h1>
+          <FormProvider {...methods}>
+            <form onSubmit={methods.handleSubmit(handleSubmit)}>
+              <h1>Faça seu login</h1>
 
-            <Input name="email" icon={FiMail} placeholder="E-mail" />
+              <Input name="email" icon={FiMail} placeholder="E-mail" />
 
-            <Input name="password" icon={FiLock} type="password" placeholder="Senha" />
+              <Input name="password" icon={FiLock} type="password" placeholder="Senha" />
 
-            <Button type="submit">Entrar</Button>
-            <a href="/forgot-password">Esqueci minha senha</a>
-          </Form>
+              <Button type="submit">Entrar</Button>
+              <Link to="/forgot-password">Esqueci minha senha</Link>
+            </form>
+          </FormProvider>
           <Link to="/signup">
             <FiLogIn />
             Criar conta

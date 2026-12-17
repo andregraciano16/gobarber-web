@@ -1,5 +1,4 @@
-import React from 'react';
-import { BrowserRouter as Router } from 'react-router-dom';
+import { BrowserRouter } from 'react-router-dom';
 
 import GlobalStyle from './styles/global';
 
@@ -7,12 +6,12 @@ import AppProvider from './hooks';
 
 import Routes from './routes';
 
-const App: React.FC = () => (
+const App = () => (
   <>
     <AppProvider>
-      <Router>
+      <BrowserRouter>
         <Routes />
-      </Router>
+      </BrowserRouter>
     </AppProvider>
 
     <GlobalStyle />

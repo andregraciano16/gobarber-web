@@ -1,26 +1,31 @@
-import React from 'react';
-import { Switch } from 'react-router-dom';
+import { Navigate, Route, Routes as RouterRoutes } from 'react-router-dom';
 
-import Route from './Route';
+import { PrivateRoute, PublicRoute } from './PrivateRoute';
 
 import SignIn from '../pages/SignIn';
-import SignOut from '../pages/SignUp';
+import SignUp from '../pages/SignUp';
 import ResetPassword from '../pages/ResetPassword';
 import ForgotPassword from '../pages/ForgotPassword';
 
 import Dashboard from '../pages/Dashboard';
 import Profile from '../pages/Profile';
 
-const Routes: React.FC = () => (
-  <Switch>
-    <Route path="/" exact component={SignIn}/>
-    <Route path="/signup" component={SignOut}/>
-    <Route path="/forgot-password" component={ForgotPassword}/>
-    <Route path="/reset-password" component={ResetPassword}/>
-    <Route path="/dashboard" component={Dashboard} isPrivate/>
-    <Route path="/profile" component={Profile} isPrivate/>
+const Routes = () => (
+  <RouterRoutes>
+    <Route element={<PublicRoute />}>
+      <Route path="/" element={<SignIn />} />
+      <Route path="/signup" element={<SignUp />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+    </Route>
 
-  </Switch>
+    <Route element={<PrivateRoute />}>
+      <Route path="/dashboard" element={<Dashboard />} />
+      <Route path="/profile" element={<Profile />} />
+    </Route>
+
+    <Route path="*" element={<Navigate to="/" replace />} />
+  </RouterRoutes>
 );
 
 export default Routes;

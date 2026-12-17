@@ -1,14 +1,12 @@
-import React, { useRef, useCallback } from 'react';
+import { useCallback } from 'react';
 import { FiLock } from 'react-icons/fi';
 
-import { Form } from '@unform/web';
-import { FormHandles } from '@unform/core';
-import * as Yup from 'yup';
-import { useHistory, useLocation } from 'react-router-dom';
+import { FormProvider, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import type { z } from 'zod';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useToast } from '../../hooks/toast';
-
-import getValidationErrors from '../../utils/getValidationErros';
 
 import logoImg from '../../assets/logo.svg';
 import api from '../../services/api';
@@ -18,38 +16,28 @@ import Button from '../../components/Button';
 
 import { Container, Content, AnimationContainer, Background } from './styles';
 
-interface ResetPasswordFormData {
-  password: string;
-  password_confirmation: string;
+import { schema } from './schema';
 
-}
+type ResetPasswordFormData = z.infer<typeof schema>;
 
-const ResetPassword: React.FC = () => {
+const ResetPassword = () => {
 
-  const formRef = useRef<FormHandles>(null);
-  const location = useLocation();
+  const methods = useForm<ResetPasswordFormData>({
+    resolver: zodResolver(schema),
+    defaultValues: { password: '', password_confirmation: '' },
+  });
+
+  const [searchParams] = useSearchParams();
   const { addToast } = useToast();
-  const history = useHistory();
+  const navigate = useNavigate();
 
   const handleSubmit = useCallback(
     async (data: ResetPasswordFormData) => {
       try {
-        formRef.current?.setErrors({});
+        const { password, password_confirmation } = data;
 
-        const schema = Yup.object().shape({
-          password: Yup.string().required('Senha obrigatória'),
-          password_confirmation: Yup.string()
-          .oneOf([Yup.ref('password'), ''], 'A senha informada é diferente')
-        });
+        const token = searchParams.get('token');
 
-        await schema.validate(data, {
-          abortEarly: false,
-        });
-
-        const {password, password_confirmation} = data;
-
-        const token = location.search.replace('?token=', '');
-        
         if(!token) {
           throw new Error();
         }
@@ -58,37 +46,33 @@ const ResetPassword: React.FC = () => {
           passwordConfirmation: password_confirmation,
           token
         })
-        history.push('/')
-      } catch (err) {
-        console.log()
-        if (err instanceof Yup.ValidationError) {
-          const errors = getValidationErrors(err);
-          formRef.current?.setErrors(errors);
-          return ;
-        }
+        navigate('/')
+      } catch {
         addToast({
           type: 'error',
           title: 'Erro resetar senha',
           description: 'Ocorreu um erro ao resetar senha, tente novamente.'
         });
       }
-  }, [ addToast, history, location ]);
+  }, [ addToast, navigate, searchParams ]);
   return (
     <Container>
       <Content>
         <AnimationContainer>
           <img src={logoImg} alt="GoBaber" />
 
-          <Form ref={formRef} onSubmit={handleSubmit}>
-            <h1>Resetar Senha</h1>
+          <FormProvider {...methods}>
+            <form onSubmit={methods.handleSubmit(handleSubmit)}>
+              <h1>Resetar Senha</h1>
 
-            <Input name="password" icon={FiLock} type="password" placeholder="Nova senha" />
+              <Input name="password" icon={FiLock} type="password" placeholder="Nova senha" />
 
-            <Input name="password_confirmation" icon={FiLock} type="password" placeholder="Confirmação da senha" />
+              <Input name="password_confirmation" icon={FiLock} type="password" placeholder="Confirmação da senha" />
 
-            <Button type="submit">Alterar senha</Button>
-          </Form>
-          
+              <Button type="submit">Alterar senha</Button>
+            </form>
+          </FormProvider>
+
         </AnimationContainer>
       </Content>
 
