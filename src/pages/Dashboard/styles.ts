@@ -104,83 +104,102 @@ export const Schedule = styled.div`
 export const Calendar = styled.aside`
     width: 380px;
 
-    .DayPicker {
-        border-radius: 10px;
-      }
-    
-      .DayPicker-wrapper {
-        padding-bottom: 0;
-        background: #3e3b47;
-        border-radius: 10px;
-      }
-    
-      .DayPicker,
-      .DayPicker-Month {
-        width: 100%;
-      }
-    
-      .DayPicker-NavButton {
-        color: #999591 !important;
-      }
-    
-      .DayPicker-NavButton--prev {
-        right: auto;
-        left: 1.5em;
-        margin-right: 0;
-      }
-    
-      .DayPicker-Month {
-        border-collapse: separate;
-        border-spacing: 8px;
-        margin: 16px 0 0 0;
-        padding: 16px;
-        background-color: #28262e;
-        border-radius: 0 0 10px 10px;
-      }
-    
-      .DayPicker-Caption {
-        margin-bottom: 1em;
-        padding: 0 1em;
-        color: #f4ede8;
-    
-        > div {
-          text-align: center;
-        }
-      }
-    
-      .DayPicker-Day {
-        width: 40px;
-        height: 40px;
-      }
-    
-      .DayPicker-Day--available:not(.DayPicker-Day--outside) {
-        background: #3e3b47;
-        border-radius: 10px;
-        color: #fff;
-      }
-    
-      .DayPicker:not(.DayPicker--interactionDisabled)
-        .DayPicker-Day:not(.DayPicker-Day--disabled):not(.DayPicker-Day--selected):not(.DayPicker-Day--outside):hover {
-        background: ${shade(0.2, '#3e3b47')};
-      }
-    
-      .DayPicker-Day--today {
-        font-weight: normal;
-      }
-    
-      .DayPicker-Day--disabled {
-        color: #666360 !important;
-        background: transparent !important;
-      }
-    
-      .DayPicker-Day--selected {
-        background: #ff9000 !important;
-        border-radius: 10px;
-        color: #232129 !important;
-      }
-      
-`;
+    .rdp-root {
+      --rdp-accent-color: #ff9000;
+      --rdp-day-height: 40px;
+      --rdp-day-width: 40px;
+      --rdp-day_button-height: 40px;
+      --rdp-day_button-width: 40px;
+      --rdp-day_button-border-radius: 10px;
+      --rdp-day_button-border: 0;
+      --rdp-selected-border: 0;
+      --rdp-disabled-opacity: 1;
+      --rdp-today-color: inherit;
+      --rdp-weekday-opacity: 1;
 
+      width: 100%;
+      background: #3e3b47;
+      border-radius: 10px;
+      color: #f4ede8;
+    }
+
+    .rdp-months {
+      width: 100%;
+      max-width: none;
+    }
+
+    .rdp-month {
+      width: 100%;
+    }
+
+    .rdp-month_caption {
+      height: 3rem;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 500;
+      color: #f4ede8;
+    }
+
+    .rdp-button_previous,
+    .rdp-button_next {
+      color: #999591;
+    }
+
+    .rdp-chevron {
+      fill: #999591;
+    }
+
+    .rdp-month_grid {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 8px;
+      padding: 16px;
+      background: #28262e;
+      border-radius: 0 0 10px 10px;
+    }
+
+    .rdp-weekday {
+      color: #f4ede8;
+      font-weight: 500;
+    }
+
+    .rdp-day {
+      width: 40px;
+      height: 40px;
+    }
+
+    .rdp-day_button {
+      width: 100%;
+      height: 100%;
+    }
+
+    .rdp-day.rdp-available {
+      background: #3e3b47;
+      border-radius: 10px;
+      color: #fff;
+    }
+
+    .rdp-day.rdp-available:not(.rdp-disabled):not(.rdp-selected):hover {
+      background: ${shade(0.2, '#3e3b47')};
+    }
+
+    .rdp-day.rdp-today {
+      font-weight: normal;
+    }
+
+    .rdp-day.rdp-disabled {
+      color: #666360 !important;
+      background: transparent !important;
+    }
+
+    .rdp-day.rdp-selected {
+      background: #ff9000 !important;
+      border-radius: 10px;
+      color: #232129 !important;
+      font-weight: normal;
+      font-size: inherit;
+    }
+`;
 export const Section = styled.section`
       margin-top: 48px;
 

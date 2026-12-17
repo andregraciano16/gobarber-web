@@ -1,9 +1,9 @@
-import React from 'react';
+import type { ReactNode } from 'react';
 
 import { ToastProvider } from './toast';
 import { AuthProvider } from './auth';
 
-const AppProvider: React.FC = ({ children }) => (
+const AppProvider = ({ children }: { children: ReactNode }) => (
   <AuthProvider>
     <ToastProvider> {children} </ToastProvider>
   </AuthProvider>
