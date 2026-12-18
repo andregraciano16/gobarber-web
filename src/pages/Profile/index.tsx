@@ -1,9 +1,10 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { ChangeEvent } from 'react';
 import { FiUser, FiMail, FiLock, FiCamera, FiArrowLeft } from 'react-icons/fi';
 import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { z } from 'zod';
+import { isAxiosError } from 'axios';
+import { z } from 'zod';
 import { useNavigate, Link } from 'react-router-dom';
 
 import Input from '../../components/Input';
@@ -14,15 +15,52 @@ import { useToast } from '../../hooks/toast';
 import { Container, Content, AvatarInput } from './styles';
 import { useAuth } from '../../hooks/auth';
 
-import { schema } from './schema';
+import { createProfileSchema } from './schema';
+import type { ProfileFormData } from './schema';
 
-type ProfileFormData = z.infer<typeof schema>;
+const GENERIC_ERROR = 'Ocorreu um erro ao atualizar perfil, tente novamente';
+
+const API_ERRORS: Record<string, string> = {
+  'Email already in use': 'Este e-mail já está em uso.',
+  'Old password does not match': 'A senha atual está incorreta.',
+  'You need to inform the old password to change the email':
+    'Informe a senha atual para trocar o e-mail.',
+};
+
+function errorDescription(error: unknown): string {
+  if (isAxiosError(error) && error.response?.status === 400) {
+    const message = (error.response.data as { message?: string } | undefined)?.message;
+    if (message && API_ERRORS[message]) {
+      return API_ERRORS[message];
+    }
+  }
+  return GENERIC_ERROR;
+}
+
+const remoteProfileSchema = z.object({
+  id: z.string(),
+  name: z.string().trim().min(1),
+  email: z.string().email(),
+});
 
 const Profile = () => {
 
   const { addToast } = useToast();
   const navigate = useNavigate();
   const { user, updateUser } = useAuth();
+
+  // Usuário mais recente (o GET pode terminar depois de um upload de avatar).
+  const userRef = useRef(user);
+  const updateUserRef = useRef(updateUser);
+  // Um envio do formulário já começou: respostas antigas do GET não valem mais.
+  const submittedRef = useRef(false);
+
+  useEffect(() => {
+    userRef.current = user;
+    updateUserRef.current = updateUser;
+  }, [user, updateUser]);
+
+  const schema = useMemo(() => createProfileSchema(user.email), [user.email]);
 
   const methods = useForm<ProfileFormData>({
     resolver: zodResolver(schema),
@@ -35,18 +73,58 @@ const Profile = () => {
     },
   });
 
+  const { reset } = methods;
+
+  useEffect(() => {
+    let active = true;
+
+    api.get('/profile').then((response) => {
+      if (!active || submittedRef.current) {
+        return;
+      }
+
+      const parsed = remoteProfileSchema.safeParse(response.data);
+      const current = userRef.current;
+
+      if (!parsed.success || parsed.data.id !== current.id) {
+        return;
+      }
+
+      const { name, email } = parsed.data;
+
+      if (name !== current.name || email !== current.email) {
+        // GET /profile não devolve avatar_url: mantém o restante do usuário local.
+        updateUserRef.current({ ...current, name, email });
+      }
+
+      // Sempre: o envio da foto pode já ter atualizado o usuário, mas não o formulário.
+      reset(
+        { name, email, old_password: '', password: '', password_confirmation: '' },
+        { keepDirtyValues: true },
+      );
+    }).catch(() => {
+      // Falha silenciosa: a tela segue com os dados locais.
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [reset]);
+
   const handleSubmit = useCallback(async (data: ProfileFormData) => {
+    submittedRef.current = true;
     try {
       const { name, email, old_password, password, password_confirmation} = data;
 
-      const formData = Object.assign({
-        name,
-        email,
-      }, old_password ? {
-        oldPassword: old_password,
-        password,
-        passwordConfirmation: password_confirmation,
-      } : {});
+      const formData: Record<string, string> = { name, email };
+
+      if (old_password) {
+        formData.oldPassword = old_password;
+      }
+      if (password) {
+        formData.password = password;
+        formData.passwordConfirmation = password_confirmation;
+      }
 
       const response  = await api.put('/profile', formData);
       updateUser(response.data);
@@ -58,11 +136,11 @@ const Profile = () => {
       });
       navigate('/dashboard');
 
-    } catch {
+    } catch (error) {
       addToast({
         type: 'error',
         title: 'Erro na atualização',
-        description: 'Ocorreu um erro ao atualizar perfil, tente novamente'
+        description: errorDescription(error)
       });
     }
   }, [addToast, navigate, updateUser]);
