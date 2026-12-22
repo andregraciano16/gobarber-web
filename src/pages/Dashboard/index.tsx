@@ -21,6 +21,7 @@ import { ptBR as dayPickerPtBR } from 'react-day-picker/locale';
 import 'react-day-picker/style.css';
 import axios from 'axios';
 import api from '../../services/api';
+import { isUnauthorized } from '../../services/unauthorized';
 import { useToast } from '../../hooks/toast';
 import { Link } from 'react-router-dom';
 
@@ -85,7 +86,7 @@ const Dashboard = () => {
         }).then(response => {
             setMonthAvailability(response.data);
         }).catch(err => {
-            if (axios.isCancel(err)) return;
+            if (axios.isCancel(err) || isUnauthorized(err)) return;
             setMonthAvailability([]);
             addToast({
                 type: 'error',
@@ -119,7 +120,7 @@ const Dashboard = () => {
             setAppointments(appointmentsFormatted);
         })
         .catch(err => {
-            if (axios.isCancel(err)) return;
+            if (axios.isCancel(err) || isUnauthorized(err)) return;
             setAppointments([]);
             addToast({
                 type: 'error',
