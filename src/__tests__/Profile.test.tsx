@@ -143,6 +143,30 @@ describe('Profile', () => {
     expect(await screen.findByText(expected)).toBeInTheDocument();
   });
 
+  it.each([
+    [{ retryAfter: 3600 }, 'Muitas tentativas. Tente novamente em 60 minutos.'],
+    [{}, 'Muitas tentativas. Tente novamente mais tarde.'],
+  ])('429 %j avisa o bloqueio sem encerrar a sessão', async (data, expected) => {
+    put.mockRejectedValue(
+      new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 429,
+        statusText: 'Too Many Requests',
+        data,
+        headers: {},
+        config: {} as never,
+      }),
+    );
+    const user = userEvent.setup();
+    renderProfile();
+
+    await replace(user, 'Nome', 'João Silva');
+    await submit(user);
+
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(localStorage.getItem('@GoBarder:token')).toBe('token');
+    expect(localStorage.getItem('@GoBarber:user')).not.toBeNull();
+  });
+
   it('troca de e-mail com nova senha envia os três campos de senha', async () => {
     const user = userEvent.setup();
     renderProfile();

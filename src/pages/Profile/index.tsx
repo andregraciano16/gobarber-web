@@ -11,6 +11,7 @@ import Input from '../../components/Input';
 import Button from '../../components/Button';
 import api from '../../services/api';
 import { useToast } from '../../hooks/toast';
+import { rateLimitMessage } from '../../services/rateLimit';
 
 import { Container, Content, AvatarInput } from './styles';
 import { useAuth } from '../../hooks/auth';
@@ -28,6 +29,10 @@ const API_ERRORS: Record<string, string> = {
 };
 
 function errorDescription(error: unknown): string {
+  const rateLimit = rateLimitMessage(error);
+  if (rateLimit) {
+    return rateLimit;
+  }
   if (isAxiosError(error) && error.response?.status === 400) {
     const message = (error.response.data as { message?: string } | undefined)?.message;
     if (message && API_ERRORS[message]) {
