@@ -33,6 +33,7 @@ interface MonthAvailabilityItem {
 interface Appointment {
    id: string;
    date: string;
+   time?: string; // "HH:mm" no fuso da barbearia
    hourFormatted: string;
    user: {
        name: string;
@@ -56,6 +57,8 @@ const MONTHS = [
 ];
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const Dashboard = () => {
     const { signOut, user } = useAuth();
@@ -113,7 +116,10 @@ const Dashboard = () => {
             const appointmentsFormatted = response.data.map(appointment => {
                 return {
                     ...appointment,
-                    hourFormatted: format(parseISO(appointment.date), 'HH:mm')
+                    // Sem `time` válido (API antiga), usa o fuso do navegador.
+                    hourFormatted: appointment.time && TIME_PATTERN.test(appointment.time)
+                        ? appointment.time
+                        : format(parseISO(appointment.date), 'HH:mm'),
                 }
             });
 
@@ -155,13 +161,13 @@ const Dashboard = () => {
 
     const morningAppointments = useMemo(() => {
         return appointments.filter(appointments => {
-            return parseISO(appointments.date).getHours() < 12;
+            return Number(appointments.hourFormatted.slice(0, 2)) < 12;
         });
     }, [appointments]);
 
     const afternoomAppointments = useMemo(() => {
         return appointments.filter(appointments => {
-            return parseISO(appointments.date).getHours() >= 12;
+            return Number(appointments.hourFormatted.slice(0, 2)) >= 12;
         });
     }, [appointments]);
 
