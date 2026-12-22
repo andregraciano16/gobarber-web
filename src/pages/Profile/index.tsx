@@ -12,6 +12,7 @@ import Button from '../../components/Button';
 import api from '../../services/api';
 import { useToast } from '../../hooks/toast';
 import { rateLimitMessage } from '../../services/rateLimit';
+import { isUnauthorized } from '../../services/unauthorized';
 
 import { Container, Content, AvatarInput } from './styles';
 import { useAuth } from '../../hooks/auth';
@@ -52,13 +53,15 @@ const Profile = () => {
 
   const { addToast } = useToast();
   const navigate = useNavigate();
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, updateProfile } = useAuth();
 
   // Usuário mais recente (o GET pode terminar depois de um upload de avatar).
   const userRef = useRef(user);
   const updateUserRef = useRef(updateUser);
   // Um envio do formulário já começou: respostas antigas do GET não valem mais.
   const submittedRef = useRef(false);
+  // Evita um segundo envio enquanto o primeiro não termina.
+  const savingRef = useRef(false);
 
   useEffect(() => {
     userRef.current = user;
@@ -117,6 +120,10 @@ const Profile = () => {
   }, [reset]);
 
   const handleSubmit = useCallback(async (data: ProfileFormData) => {
+    if (savingRef.current) {
+      return;
+    }
+    savingRef.current = true;
     submittedRef.current = true;
     try {
       const { name, email, old_password, password, password_confirmation} = data;
@@ -131,8 +138,7 @@ const Profile = () => {
         formData.passwordConfirmation = password_confirmation;
       }
 
-      const response  = await api.put('/profile', formData);
-      updateUser(response.data);
+      await updateProfile(formData);
 
       addToast({
         type: 'success',
@@ -142,13 +148,18 @@ const Profile = () => {
       navigate('/dashboard');
 
     } catch (error) {
+      if (isUnauthorized(error)) {
+        return;
+      }
       addToast({
         type: 'error',
         title: 'Erro na atualização',
         description: errorDescription(error)
       });
+    } finally {
+      savingRef.current = false;
     }
-  }, [addToast, navigate, updateUser]);
+  }, [addToast, navigate, updateProfile]);
 
   const handleAvatarChange = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => {
@@ -163,6 +174,11 @@ const Profile = () => {
              type: 'success',
              title: 'Avatar atualizado',
            });
+         }).catch((error) => {
+           // O 401 já foi avisado; os demais erros seguem como antes.
+           if (!isUnauthorized(error)) {
+             throw error;
+           }
          });
       }
     },  [addToast, updateUser],
