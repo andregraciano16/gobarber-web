@@ -15,6 +15,7 @@ import Button from '../../components/Button';
 
 import { Container, Content, AnimationContainer, Background } from './styles';
 import api from '../../services/api';
+import { rateLimitMessage } from '../../services/rateLimit';
 
 const schema = z.object({
   email: z.string().min(1, 'E-mail obrigatório').email('Digite um e-mail válido'),
@@ -44,13 +45,13 @@ const ForgotPassword = () => {
         addToast({
           type: 'success',
           title: 'E-mail de recuperação de senha',
-          description: 'Enviamos um e-mail para recuperação de senha, check sua caixa de entrada'
+          description: 'Se o e-mail estiver cadastrado, enviaremos um link de recuperação'
         });
-      } catch {
+      } catch (error) {
         addToast({
           type: 'error',
           title: 'Erro na recuperação de senha',
-          description: 'Ocorreu um erro ao fazer a recuperação de senha',
+          description: rateLimitMessage(error) ?? 'Ocorreu um erro ao fazer a recuperação de senha',
         });
       } finally {
         setLoading(false);

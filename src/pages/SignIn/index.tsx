@@ -3,11 +3,13 @@ import { FiLogIn, FiMail, FiLock } from 'react-icons/fi';
 
 import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { isAxiosError } from 'axios';
 import { z } from 'zod';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../../hooks/auth';
 import { useToast } from '../../hooks/toast';
+import { rateLimitMessage } from '../../services/rateLimit';
 
 import logoImg from '../../assets/logo.svg';
 
@@ -22,6 +24,26 @@ const schema = z.object({
 });
 
 type SignInFormData = z.infer<typeof schema>;
+
+function errorToast(error: unknown) {
+  const rateLimit = rateLimitMessage(error);
+  if (rateLimit) {
+    return {
+      title: 'Erro na autenticação',
+      description: `${rateLimit} Se esqueceu a senha, redefina em "Esqueci minha senha".`,
+    };
+  }
+  if (isAxiosError(error) && !error.response) {
+    return {
+      title: 'Erro na autenticação',
+      description: 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.',
+    };
+  }
+  return {
+    title: 'Erro na autenticação',
+    description: 'Ocorreu um erro ao fazer login, cheque as credenciais',
+  };
+}
 
 const SignIn = () => {
 
@@ -42,11 +64,10 @@ const SignIn = () => {
           password: data.password
         });
         navigate('/dashboard');
-      } catch {
+      } catch (error) {
         addToast({
           type: 'error',
-          title: 'Erro na autenticação',
-          description: 'Ocorreu um erro ao fazer login, cheque as credenciais'
+          ...errorToast(error),
         });
       }
   }, [ signIn, addToast, navigate ]);
