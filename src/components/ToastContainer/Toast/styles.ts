@@ -45,6 +45,7 @@ const leave = keyframes`
 
 export const Container = styled.div<ContainerProps>`
   width: 360px;
+  max-width: calc(100vw - 60px);
 
   position: relative;
   padding: 16px 30px 16px 16px;

@@ -46,6 +46,11 @@ const ResetPassword = () => {
           passwordConfirmation: password_confirmation,
           token
         })
+        addToast({
+          type: 'success',
+          title: 'Senha alterada',
+          description: 'Você já pode entrar no site ou no aplicativo.'
+        });
         navigate('/')
       } catch {
         addToast({
