@@ -187,6 +187,29 @@ describe('Profile', () => {
     });
   });
 
+  const submitWithName = async (name: string) => {
+    const user = userEvent.setup();
+    renderProfile();
+
+    await user.clear(screen.getByPlaceholderText('Nome'));
+    await user.paste(name);
+    await submit(user);
+  };
+
+  it('nome com 100 caracteres é enviado', async () => {
+    await submitWithName('a'.repeat(100));
+
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put).toHaveBeenCalledWith('/profile', { name: 'a'.repeat(100), email: storedUser.email });
+  });
+
+  it('nome com 101 caracteres mostra a mensagem e não envia', async () => {
+    await submitWithName('a'.repeat(101));
+
+    expect(await screen.findByText('No máximo 100 caracteres')).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
+  });
+
   describe('e-mail desatualizado neste aparelho', () => {
     const remote = { id: '1', name: 'João', email: 'b@example.com' };
     const localEmail = () => JSON.parse(localStorage.getItem('@GoBarber:user') ?? '{}').email;
