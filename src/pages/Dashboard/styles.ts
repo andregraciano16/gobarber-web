@@ -72,6 +72,7 @@ export const Content = styled.main`
 
 export const Schedule = styled.div`
     flex: 1;
+    min-width: 0;
     margin-right: 120px;
 
     h1 {
@@ -217,6 +218,31 @@ export const Section = styled.section`
       }
 `;
 
+export const AvatarPlaceholder = styled.i`
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #28262e;
+    color: #999591;
+    font-size: 24px;
+`;
+
+// Não é um span: os estilos de span do cartão não podem atingir a etiqueta.
+export const CanceledTag = styled.small`
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 4px 8px;
+    border: 1px solid #f4ede8;
+    border-radius: 6px;
+    color: #f4ede8;
+    font-size: 14px;
+    font-weight: 500;
+`;
+
 export const Appointment = styled.div`
     display: flex;
     align-items: center;
@@ -238,6 +264,8 @@ export const Appointment = styled.div`
     }  
     div {
         flex:1;
+        min-width: 0;
+        gap: 0 16px;
         background: #3e3b47;
         display: flex;
         align-items: center;
@@ -249,16 +277,36 @@ export const Appointment = styled.div`
             width: 56px;
             height: 56px;
             border-radius: 50%;
+            flex-shrink: 0;
         }
 
         strong {
-            margin-left: 24px;
+            margin-left: 8px;
+            min-width: 0;
+            overflow-wrap: anywhere;
             color: #fff;
             font-size: 20px;
         } 
     } 
 
-    
+    &[data-canceled] {
+        span,
+        span svg,
+        div strong {
+            color: #999591;
+        }
+
+        div {
+            background: transparent;
+            box-shadow: inset 0 0 0 1px #3e3b47;
+        }
+
+        div img,
+        div i {
+            opacity: 0.5;
+            filter: grayscale(1);
+        }
+    }
 `;
 
 export const NextAppointment = styled.div`
@@ -289,19 +337,25 @@ export const NextAppointment = styled.div`
             background: #ff9000;
         }
 
-        img {
+        img,
+        i {
             width: 80px;
             height: 80px;
             border-radius: 50%;
+            flex-shrink: 0;
         }
 
         strong {
             margin-left: 24px;
+            min-width: 0;
+            overflow-wrap: anywhere;
             color: #fff;
         } 
 
         span {
+            flex-shrink: 0;
             margin-left: auto;
+            padding-left: 16px;
             display: flex;
             align-items: center;
             color: #999591;
