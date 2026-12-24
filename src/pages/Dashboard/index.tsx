@@ -12,11 +12,17 @@ import {
     Appointment,
     Actions,
     CanceledTag,
-    CancelButton
+    ActionButton,
+    DayTitle,
+    ClosedDay
  } from './styles';
 import CancelDialog from './CancelDialog';
-import type { CancelResult, CancelTarget } from './CancelDialog';
-import { isToday, format, parseISO, isAfter } from 'date-fns';
+import type { AppointmentTarget } from './CancelDialog';
+import ReleaseDialog from './ReleaseDialog';
+import { CloseDayDialog, ReopenDayDialog } from './DayDialog';
+import type { DayTarget } from './DayDialog';
+import type { ConfirmResult } from './ConfirmDialog';
+import { isToday, format, parseISO, isAfter, addYears } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
 import logoImg from '../../assets/logo.svg';
 import { FiPower, FiClock } from 'react-icons/fi';
@@ -39,12 +45,39 @@ interface Appointment {
    hourFormatted: string;
    canceled_at?: string | null; // ausente na API antiga: ativo
    canceled_by_provider?: boolean; // ausente (API ou cache antigo): pelo cliente
+   slot_released?: boolean; // ausente (API antiga): bloqueado
    authorUnknown?: boolean; // cancelado agora, antes de a agenda ser recarregada
    user: {
        name: string;
        avatar_url: string | null;
    } | null; // null: conta excluída
 }
+
+interface Agenda {
+    day?: string; // "yyyy-MM-dd" da lista na tela
+    loaded: boolean;
+    list: Appointment[];
+}
+
+type Confirmation =
+    | { kind: 'cancel' | 'release'; target: AppointmentTarget }
+    | { kind: 'close' | 'reopen'; target: DayTarget };
+
+// Partes locais da data: sem conversão de fuso.
+const dayKey = (date: Date) => format(date, 'yyyy-MM-dd');
+
+const formatDay = (date: Date) =>
+    format(date, "'Dia' dd 'de' MMMM, cccc", { locale: ptBR });
+
+const isUpcoming = (appointment: Appointment) =>
+    isAfter(parseISO(appointment.date), new Date());
+
+// Cancelado por você que ainda segura o horário.
+const holdsSlot = (appointment: Appointment) =>
+    Boolean(appointment.canceled_at) &&
+    Boolean(appointment.canceled_by_provider) &&
+    !appointment.authorUnknown &&
+    !appointment.slot_released;
 
 const REMOVED_CLIENT_NAME = 'Cliente removido';
 
@@ -73,7 +106,12 @@ const ClientAvatar = ({ user }: Pick<Appointment, 'user'>) => (
     <Avatar url={user?.avatar_url} alt={user?.name} />
 );
 
-const CanceledLabel = ({ appointment }: { appointment: Appointment }) => {
+interface CanceledLabelProps {
+    appointment: Appointment;
+    dayClosed?: boolean;
+}
+
+const CanceledLabel = ({ appointment, dayClosed }: CanceledLabelProps) => {
     if (appointment.authorUnknown) {
         return <CanceledTag>Cancelado</CanceledTag>;
     }
@@ -81,7 +119,7 @@ const CanceledLabel = ({ appointment }: { appointment: Appointment }) => {
     return appointment.canceled_by_provider ? (
         <CanceledTag>
             Cancelado por você
-            <em>Horário bloqueado</em>
+            {!appointment.slot_released && !dayClosed && <em>Horário bloqueado</em>}
         </CanceledTag>
     ) : (
         <CanceledTag>Cancelado pelo cliente</CanceledTag>
@@ -90,14 +128,23 @@ const CanceledLabel = ({ appointment }: { appointment: Appointment }) => {
 
 interface AppointmentRowProps {
     appointment: Appointment;
+    dayClosed?: boolean;
+    releasable: boolean;
     onCancel(appointment: Appointment, button: HTMLButtonElement): void;
+    onRelease(appointment: Appointment, button: HTMLButtonElement): void;
 }
 
-const AppointmentRow = ({ appointment, onCancel }: AppointmentRowProps) => {
+const AppointmentRow = ({
+    appointment,
+    dayClosed,
+    releasable,
+    onCancel,
+    onRelease,
+}: AppointmentRowProps) => {
     const canceled = Boolean(appointment.canceled_at);
     const name = appointment.user?.name ?? REMOVED_CLIENT_NAME;
 
-    const cancelable = !canceled && isAfter(parseISO(appointment.date), new Date());
+    const cancelable = !canceled && isUpcoming(appointment);
 
     return (
         <Appointment
@@ -112,15 +159,24 @@ const AppointmentRow = ({ appointment, onCancel }: AppointmentRowProps) => {
             <div>
                 <ClientAvatar user={appointment.user} />
                 <strong>{canceled ? <s>{name}</s> : name}</strong>
-                {canceled && <CanceledLabel appointment={appointment} />}
+                {canceled && <CanceledLabel appointment={appointment} dayClosed={dayClosed} />}
                 {cancelable && (
-                    <CancelButton
+                    <ActionButton
                         type="button"
                         aria-label={`Cancelar agendamento de ${name} às ${appointment.hourFormatted}`}
                         onClick={event => onCancel(appointment, event.currentTarget)}
                     >
                         Cancelar
-                    </CancelButton>
+                    </ActionButton>
+                )}
+                {releasable && (
+                    <ActionButton
+                        type="button"
+                        aria-label={`Liberar horário de ${name} às ${appointment.hourFormatted}`}
+                        onClick={event => onRelease(appointment, event.currentTarget)}
+                    >
+                        Liberar
+                    </ActionButton>
                 )}
             </div>
         </Appointment>
@@ -132,14 +188,17 @@ const Dashboard = () => {
     const { addToast } = useToast();
     
     const [selectDate, setSelectDate] = useState(new Date());
-    const [appointments, setAppointments] = useState<Appointment[]>([]);
+    const [agenda, setAgenda] = useState<Agenda>({ loaded: false, list: [] });
+    const appointments = agenda.list;
+    // Fechado ou aberto por dia; sem entrada, o estado não foi carregado.
+    const [closedDays, setClosedDays] = useState<Record<string, boolean>>({});
     const [refresh, setRefresh] = useState(0);
     // Dia cuja carga já terminou: recarregar o mesmo dia não limpa nem avisa falha.
     const shownDateRef = useRef<Date | undefined>(undefined);
     // Agenda pode estar velha: recarrega na próxima consulta de avisos que funcionar.
     const staleRef = useRef(false);
 
-    const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+    const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
     // Para onde o foco vai quando o diálogo sai da tela.
     const focusAfterCloseRef = useRef<() => void>(undefined);
     const originRef = useRef<HTMLButtonElement | null>(null);
@@ -148,9 +207,19 @@ const Dashboard = () => {
     // Só força o render quando um horário começa: o botão e o "a seguir" mudam.
     const [clock, setClock] = useState(0);
 
+    const forgetDay = useCallback((day: string) => {
+        setClosedDays(current => {
+            const next = { ...current };
+            delete next[day];
+            return next;
+        });
+    }, []);
+
     const handleDateChange = useCallback((day: Date) => {
+        // Ao voltar a um dia, o estado guardado não vale até ser recarregado.
+        if (dayKey(day) !== dayKey(selectDate)) forgetDay(dayKey(day));
         setSelectDate(day);
-    }, [])
+    }, [selectDate, forgetDay])
 
     const handleNotificationsQuery = useCallback((mayBeStale: boolean) => {
         if (mayBeStale || staleRef.current) {
@@ -185,7 +254,7 @@ const Dashboard = () => {
             });
 
             shownDateRef.current = selectDate;
-            setAppointments(appointmentsFormatted);
+            setAgenda({ day: dayKey(selectDate), loaded: true, list: appointmentsFormatted });
         })
         .catch(err => {
             if (axios.isCancel(err) || isUnauthorized(err)) return;
@@ -194,12 +263,30 @@ const Dashboard = () => {
                 return;
             }
             shownDateRef.current = selectDate;
-            setAppointments([]);
+            setAgenda({ day: dayKey(selectDate), loaded: false, list: [] });
             addToast({
                 type: 'error',
                 title: 'Erro ao carregar agendamentos',
                 description: 'Não foi possível carregar os agendamentos do dia',
             });
+        });
+
+        const day = dayKey(selectDate);
+
+        api.get<string[]>('/closed-days', {
+            params: { year: selectDate.getFullYear(), month: selectDate.getMonth() + 1 },
+            signal: controller.signal,
+        })
+        .then(response => {
+            if (!Array.isArray(response.data)) return;
+            const closed = response.data.includes(day);
+            setClosedDays(current => ({ ...current, [day]: closed }));
+        })
+        .catch(err => {
+            // Sem aviso. 404 é a API antiga: repetir não adianta.
+            if (controller.signal.aborted) return;
+            if (axios.isAxiosError(err) && err.response?.status === 404) return;
+            staleRef.current = true;
         });
 
         return () => controller.abort();
@@ -208,7 +295,7 @@ const Dashboard = () => {
     useEffect(() => {
         const now = Date.now();
         const next = Math.min(...appointments
-            .filter(appointment => !appointment.canceled_at)
+            .filter(appointment => !appointment.canceled_at || holdsSlot(appointment))
             .map(appointment => parseISO(appointment.date).getTime())
             .filter(time => time > now));
 
@@ -223,55 +310,122 @@ const Dashboard = () => {
     }, [appointments, clock]);
 
     useEffect(() => {
-        if (cancelTarget) return;
+        if (confirmation) return;
         focusAfterCloseRef.current?.();
         focusAfterCloseRef.current = undefined;
-    }, [cancelTarget]);
+    }, [confirmation]);
 
-    const handleCancelRequest = useCallback((appointment: Appointment, button: HTMLButtonElement) => {
+    const handleAppointmentRequest = useCallback((
+        kind: 'cancel' | 'release',
+        appointment: Appointment,
+        button: HTMLButtonElement,
+    ) => {
         originRef.current = button;
-        setCancelTarget({
-            id: appointment.id,
-            name: appointment.user?.name ?? REMOVED_CLIENT_NAME,
-            // Dia da lista na tela: o selecionado pode ainda estar carregando.
-            day: format(shownDateRef.current ?? selectDate, "'Dia' dd 'de' MMMM, cccc", {
-                locale: ptBR,
-            }),
-            hour: appointment.hourFormatted,
+        setConfirmation({
+            kind,
+            target: {
+                id: appointment.id,
+                name: appointment.user?.name ?? REMOVED_CLIENT_NAME,
+                // Dia da lista na tela: o selecionado pode ainda estar carregando.
+                day: formatDay(shownDateRef.current ?? selectDate),
+                hour: appointment.hourFormatted,
+            },
         });
     }, [selectDate]);
 
-    const handleCancelClose = useCallback((result: CancelResult) => {
-        const id = cancelTarget?.id;
+    const handleDayRequest = useCallback((kind: 'close' | 'reopen', button: HTMLButtonElement) => {
+        originRef.current = button;
+        const day = dayKey(selectDate);
+
+        setConfirmation({
+            kind,
+            target: {
+                day,
+                text: formatDay(selectDate),
+                pending: agenda.loaded && agenda.day === day
+                    ? agenda.list.filter(item => !item.canceled_at && isUpcoming(item)).length
+                    : undefined,
+            },
+        });
+    }, [selectDate, agenda]);
+
+    // O diálogo chama a versão do momento do envio: só atualizações funcionais aqui.
+    const handleConfirmationClose = useCallback((result: ConfirmResult) => {
+        if (!confirmation) return;
+        const { kind, target } = confirmation;
 
         focusAfterCloseRef.current = () => {
             let element: HTMLElement | null | undefined;
+            const origin = originRef.current;
 
-            if (result === 'canceled') {
+            if ('id' in target && result === 'done') {
                 element = Array.from(
                     scheduleRef.current?.querySelectorAll<HTMLElement>('[data-appointment-id]') ?? [],
-                ).find(row => row.dataset.appointmentId === id);
-            } else if (result !== 'reload' && originRef.current?.isConnected) {
-                element = originRef.current;
+                ).find(row => row.dataset.appointmentId === target.id);
+            } else if (result !== 'reload' && origin?.isConnected) {
+                // O botão do dia é reaproveitado ao trocar de dia: só vale se for o mesmo.
+                if ('id' in target || origin.dataset.day === target.day) element = origin;
             }
 
             (element ?? headingRef.current)?.focus();
         };
-        setCancelTarget(null);
+        setConfirmation(null);
 
-        if (result === 'canceled') {
-            // Se a recarga falhar, o cartão não continua parecendo ativo.
-            setAppointments(current => current.map(appointment =>
-                appointment.id === id
-                    ? { ...appointment, canceled_at: new Date().toISOString(), authorUnknown: true }
-                    : appointment,
-            ));
+        // Se a recarga falhar, a tela não continua mostrando o estado anterior.
+        if (result === 'done') {
+            const canceledNow = { canceled_at: new Date().toISOString(), authorUnknown: true };
+
+            if ('id' in target) {
+                const change = kind === 'cancel' ? canceledNow : { slot_released: true };
+
+                setAgenda(current => ({
+                    ...current,
+                    list: current.list.map(item =>
+                        item.id === target.id ? { ...item, ...change } : item,
+                    ),
+                }));
+            } else {
+                setClosedDays(current => ({ ...current, [target.day]: kind === 'close' }));
+                setAgenda(current => current.day !== target.day ? current : {
+                    ...current,
+                    // Ativo futuro ao reabrir: a lista é anterior ao fechamento, que o cancelou.
+                    list: current.list.map(item =>
+                        !item.canceled_at && isUpcoming(item)
+                            ? { ...item, ...canceledNow }
+                            : item,
+                    ),
+                });
+            }
         }
 
-        if (result === 'canceled' || result === 'reload') {
+        // Resultado desconhecido: o estado do dia só volta se for recarregado.
+        if (result === 'reload' && !('id' in target)) forgetDay(target.day);
+
+        if (result === 'done' || result === 'reload') {
             setRefresh(current => current + 1);
         }
-    }, [cancelTarget]);
+    }, [confirmation, forgetDay]);
+
+    const selectedDay = dayKey(selectDate);
+    const dayClosed: boolean | undefined = closedDays[selectedDay];
+    // Os cartões seguem o dia da lista na tela, que pode não ser o selecionado.
+    const listClosed: boolean | undefined = agenda.day ? closedDays[agenda.day] : undefined;
+
+    const renderRow = (appointment: Appointment) => (
+        <AppointmentRow
+            key={appointment.id}
+            appointment={appointment}
+            dayClosed={listClosed}
+            releasable={
+                agenda.day === selectedDay &&
+                listClosed === false &&
+                holdsSlot(appointment) &&
+                isUpcoming(appointment)
+            }
+            onCancel={(item, button) => handleAppointmentRequest('cancel', item, button)}
+            onRelease={(item, button) => handleAppointmentRequest('release', item, button)}
+        />
+    );
 
     const selectedDateAsText = useMemo(() => {
         return format(selectDate, "'Dia' dd 'de' MMMM",  {
@@ -328,12 +482,30 @@ const Dashboard = () => {
 
             <Content>
                 <Schedule ref={scheduleRef}>
-                    <h1 ref={headingRef} tabIndex={-1}>Horários agendados</h1> 
+                    <DayTitle>
+                        <h1 ref={headingRef} tabIndex={-1}>Horários agendados</h1>
+                        {dayClosed !== undefined &&
+                            selectedDay >= dayKey(new Date()) &&
+                            // A API só fecha até um ano à frente; reabrir não tem limite.
+                            (dayClosed || selectedDay <= dayKey(addYears(new Date(), 1))) && (
+                            <ActionButton
+                                type="button"
+                                data-day={selectedDay}
+                                onClick={event => handleDayRequest(
+                                    dayClosed ? 'reopen' : 'close',
+                                    event.currentTarget,
+                                )}
+                            >
+                                {dayClosed ? 'Reabrir o dia' : 'Fechar o dia'}
+                            </ActionButton>
+                        )}
+                    </DayTitle>
                     <p>
                        {isToday(selectDate) &&  <span>Hoje</span>}
                         <span>{selectedDateAsText}</span>
                         <span>{selectedWeekDay}</span>
                     </p>    
+                    {dayClosed && <ClosedDay>Dia fechado</ClosedDay>}
                     {isToday(selectDate) && nextAppointment && (
                     <NextAppointment>
                         <strong>Agendamento a seguir</strong>
@@ -356,13 +528,7 @@ const Dashboard = () => {
                                 <p>Nenhum agendamento neste período</p>
                             )
                         }
-                        {morningAppointments.map(appointment => (
-                            <AppointmentRow
-                                key={appointment.id}
-                                appointment={appointment}
-                                onCancel={handleCancelRequest}
-                            />
-                        ))}
+                        {morningAppointments.map(renderRow)}
                     
                     </Section>
 
@@ -373,13 +539,7 @@ const Dashboard = () => {
                                 <p>Nenhum agendamento neste período</p>
                             )
                         }
-                        {afternoomAppointments.map(appointment => (
-                            <AppointmentRow
-                                key={appointment.id}
-                                appointment={appointment}
-                                onCancel={handleCancelRequest}
-                            />
-                        ))}
+                        {afternoomAppointments.map(renderRow)}
                     </Section>
 
                 </Schedule>
@@ -393,14 +553,7 @@ const Dashboard = () => {
                         startMonth={new Date()}
                         selected={selectDate}
                         onSelect={handleDateChange}
-                        disabled={[
-                            { dayOfWeek: [0, 6] },
-                            { before: new Date() },
-                        ]}
-                        modifiers={{
-                            available: { dayOfWeek: [1, 2, 3, 4, 5] },
-                        }}
-                        modifiersClassNames={{ available: 'rdp-available' }}
+                        disabled={{ before: new Date() }}
                         formatters={{
                             formatWeekdayName: (date) => WEEKDAYS[date.getDay()],
                             formatCaption: (date) =>
@@ -410,8 +563,17 @@ const Dashboard = () => {
                 </Calendar>
             </Content>
 
-            {cancelTarget && (
-                <CancelDialog target={cancelTarget} onClose={handleCancelClose} />
+            {confirmation?.kind === 'cancel' && (
+                <CancelDialog target={confirmation.target} onClose={handleConfirmationClose} />
+            )}
+            {confirmation?.kind === 'release' && (
+                <ReleaseDialog target={confirmation.target} onClose={handleConfirmationClose} />
+            )}
+            {confirmation?.kind === 'close' && (
+                <CloseDayDialog target={confirmation.target} onClose={handleConfirmationClose} />
+            )}
+            {confirmation?.kind === 'reopen' && (
+                <ReopenDayDialog target={confirmation.target} onClose={handleConfirmationClose} />
             )}
         </Container>
     )

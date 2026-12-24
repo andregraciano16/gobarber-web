@@ -155,7 +155,7 @@ describe('confirmação', () => {
     expect(within(dialog()).getByText('Ana')).toBeInTheDocument();
     expect(within(dialog()).getByText('Dia 22 de dezembro, terça-feira, às 11:30')).toBeInTheDocument();
     expect(dialog()).toHaveAccessibleDescription(
-      'O horário fica bloqueado para novos agendamentos e não dá para desfazer. O cliente só verá o cancelamento ao abrir o aplicativo: se for urgente, avise por outro meio.',
+      'O horário fica bloqueado para novos agendamentos. O corte não volta, mas você pode liberar o horário depois. O cliente só verá o cancelamento ao abrir o aplicativo: se for urgente, avise por outro meio.',
     );
   });
 

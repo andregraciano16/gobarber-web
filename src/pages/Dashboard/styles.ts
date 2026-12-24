@@ -186,13 +186,13 @@ export const Calendar = styled.aside`
       height: 100%;
     }
 
-    .rdp-day.rdp-available {
+    .rdp-day:not(.rdp-disabled) {
       background: #3e3b47;
       border-radius: 10px;
       color: #fff;
     }
 
-    .rdp-day.rdp-available:not(.rdp-disabled):not(.rdp-selected):hover {
+    .rdp-day:not(.rdp-disabled):not(.rdp-selected):hover {
       background: ${shade(0.2, '#3e3b47')};
     }
 
@@ -250,7 +250,24 @@ export const CanceledTag = styled.small`
     }
 `;
 
-export const CancelButton = styled.button`
+export const DayTitle = styled.div`
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+`;
+
+export const ClosedDay = styled.strong`
+    display: block;
+    margin-top: 16px;
+    padding: 12px 16px;
+    border: 1px solid #ff9000;
+    border-radius: 10px;
+    color: #f4ede8;
+`;
+
+export const ActionButton = styled.button`
     flex-shrink: 0;
     max-width: 100%;
     margin-left: auto;
