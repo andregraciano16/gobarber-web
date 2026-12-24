@@ -110,6 +110,7 @@ beforeEach(() => {
     requests.push(config);
     const handler = config.url === '/appointments/me'
       ? appointments
+      : config.url === '/closed-days' ? () => ({ status: 200, data: [] })
       : config.method === 'patch' ? patch : notifications;
     const { status, data } = await handler(config);
     const response = { status, data, statusText: '', headers: {}, config };
@@ -584,12 +585,13 @@ describe('marcar como lido', () => {
 });
 
 describe('calendário', () => {
-  it('não consulta disponibilidade; dia útil futuro clicável, passado e fim de semana não', async () => {
+  it('não consulta disponibilidade; futuro clicável, inclusive fim de semana, e passado não', async () => {
     await renderDashboard();
 
     expect(requests.some((config) => config.url?.includes('month-availability'))).toBe(false);
     expect(screen.getByRole('button', { name: /23 de dezembro/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: /21 de dezembro/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /26 de dezembro/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /26 de dezembro/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /27 de dezembro/ })).toBeEnabled();
   });
 });
