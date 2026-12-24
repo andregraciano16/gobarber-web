@@ -18,9 +18,16 @@ export const HeaderContent = styled.div`
     > img {
         height:80px;
     }
+`;
 
-    button {
-        margin-left: auto;
+export const Actions = styled.div`
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+
+    > button {
+        display: flex;
         background: transparent;
         border:0;
 
@@ -41,6 +48,11 @@ export const Profile = styled.div`
         width: 56px;
         height: 56px;
         border-radius: 50%;
+    }
+
+    // O cabeçalho tem a cor de fundo do desenho padrão.
+    i {
+        background: #3e3b47;
     }
 
     div {
@@ -216,19 +228,6 @@ export const Section = styled.section`
       > p {
         color: #999591;
       }
-`;
-
-export const AvatarPlaceholder = styled.i`
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: #28262e;
-    color: #999591;
-    font-size: 24px;
 `;
 
 // Não é um span: os estilos de span do cartão não podem atingir a etiqueta.

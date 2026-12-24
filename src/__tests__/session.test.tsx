@@ -114,7 +114,7 @@ const signInAs = async (token: string, user: unknown) => {
 const goToDashboardAndSignOut = async (container: HTMLElement) => {
   fireEvent.click(container.querySelector('header a') as HTMLElement);
   await screen.findByText('Horários agendados');
-  fireEvent.click(container.querySelector('header button') as HTMLElement);
+  fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
   await screen.findByText('Faça seu login');
 };
 
@@ -150,7 +150,7 @@ describe('sessão', () => {
       await settle();
 
       expect(requestsTo('get appointments/me').length).toBeGreaterThan(0);
-      expect(requestsTo('get providers/1/month-availability').length).toBeGreaterThan(0);
+      expect(requestsTo('get notifications').length).toBeGreaterThan(0);
       expect(screen.getAllByText('Sessão encerrada')).toHaveLength(1);
       expect(screen.getByText('Faça login novamente.')).toBeInTheDocument();
       expect(screen.queryByText(/Erro ao carregar/)).not.toBeInTheDocument();

@@ -9,6 +9,7 @@ import { useNavigate, Link } from 'react-router-dom';
 
 import Input from '../../components/Input';
 import Button from '../../components/Button';
+import Avatar from '../../components/Avatar';
 import api from '../../services/api';
 import { useToast } from '../../hooks/toast';
 import { rateLimitMessage } from '../../services/rateLimit';
@@ -201,7 +202,7 @@ const Profile = () => {
           <form onSubmit={methods.handleSubmit(handleSubmit)}>
 
             <AvatarInput>
-              <img src={user.avatar_url} alt={user.name}/>
+              <Avatar url={user.avatar_url} alt={user.name} />
               <label >
                 <FiCamera/>
                 <input type="file" id="avatar" onChange={handleAvatarChange}/>

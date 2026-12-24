@@ -95,10 +95,20 @@ export const AvatarInput = styled.div`
   margin-bottom: 32px;
   position: relative;
   align-self:  center;
-  img {
+  img,
+  > i {
     width: 186px;
     height: 186px;
     border-radius: 50%;
+  }
+
+  > i {
+    font-size: 64px;
+  }
+
+  // O cabeçalho atrás tem a cor de fundo do desenho padrão.
+  i {
+    background: #3e3b47;
   }
 
   label {
