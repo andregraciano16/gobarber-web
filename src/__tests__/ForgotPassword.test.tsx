@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
 import { MemoryRouter } from 'react-router-dom';
@@ -17,7 +17,9 @@ const apiError = (status: number, data: unknown) =>
     config: {} as never,
   });
 
-const submit = async () => {
+type User = ReturnType<typeof userEvent.setup>;
+
+const fill = async () => {
   const user = userEvent.setup();
 
   render(
@@ -29,6 +31,12 @@ const submit = async () => {
   );
 
   await user.type(screen.getByPlaceholderText('E-mail'), 'joao@example.com');
+
+  return user;
+};
+
+const submit = async () => {
+  const user = await fill();
   await user.click(screen.getByRole('button', { name: 'Recuperar' }));
 };
 
@@ -55,5 +63,59 @@ describe('ForgotPassword', () => {
     await submit();
 
     expect(await screen.findByText(expected)).toBeInTheDocument();
+  });
+
+  it('depois de um erro o botão volta e um novo clique envia de novo', async () => {
+    const post = vi
+      .spyOn(api, 'post')
+      .mockRejectedValueOnce(apiError(500, {}))
+      .mockResolvedValue({});
+    const user = await fill();
+
+    await user.click(screen.getByRole('button', { name: 'Recuperar' }));
+    await user.click(await screen.findByRole('button', { name: 'Recuperar' }));
+
+    expect(
+      await screen.findByText('Se o e-mail estiver cadastrado, enviaremos um link de recuperação'),
+    ).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it('com a API respondendo entre os dois cliques envia uma vez, e libera depois de 1 s', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({});
+    const user = await fill();
+
+    await user.click(screen.getByRole('button', { name: 'Recuperar' }));
+    await screen.findByText('Se o e-mail estiver cadastrado, enviaremos um link de recuperação');
+    await user.click(screen.getByRole('button', { name: 'Recuperar' }));
+
+    expect(post).toHaveBeenCalledTimes(1);
+
+    // Espera de verdade: os fake timers travariam o user-event.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1100)));
+    await user.click(screen.getByRole('button', { name: 'Recuperar' }));
+
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['clique duplo', (user: User) => user.dblClick(screen.getByRole('button', { name: 'Recuperar' }))],
+    ['Enter duplo', (user: User) => user.keyboard('{Enter}{Enter}')],
+  ])('%s envia uma única vez', async (_, send) => {
+    let finish: (value: unknown) => void = () => {};
+    const post = vi.spyOn(api, 'post').mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = await fill();
+
+    await send(user);
+
+    expect(screen.getByRole('button', { name: 'Carregando ...' })).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+
+    finish({});
+    expect(await screen.findByRole('button', { name: 'Recuperar' })).toBeInTheDocument();
   });
 });

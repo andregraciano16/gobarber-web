@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { FiLogIn, FiMail } from 'react-icons/fi';
 
 import { FormProvider, useForm } from 'react-hook-form';
@@ -23,8 +23,13 @@ const schema = z.object({
 
 type ForgotPasswordFormData = z.infer<typeof schema>;
 
+// A API responde antes do segundo clique de um clique duplo: sem a espera, ele enviaria de novo.
+const UNLOCK_AFTER_SUCCESS_MS = 1000;
+
 const ForgotPassword = () => {
   const [loading, setLoading] =  useState(false);
+  // Evita um segundo envio enquanto o primeiro não termina.
+  const savingRef = useRef(false);
 
   const methods = useForm<ForgotPasswordFormData>({
     resolver: zodResolver(schema),
@@ -35,6 +40,10 @@ const ForgotPassword = () => {
 
   const handleSubmit = useCallback(
     async (data: ForgotPasswordFormData) => {
+      if (savingRef.current) {
+        return;
+      }
+      savingRef.current = true;
       try {
         setLoading(true);
 
@@ -47,7 +56,11 @@ const ForgotPassword = () => {
           title: 'E-mail de recuperação de senha',
           description: 'Se o e-mail estiver cadastrado, enviaremos um link de recuperação'
         });
+        setTimeout(() => {
+          savingRef.current = false;
+        }, UNLOCK_AFTER_SUCCESS_MS);
       } catch (error) {
+        savingRef.current = false;
         addToast({
           type: 'error',
           title: 'Erro na recuperação de senha',

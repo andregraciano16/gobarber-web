@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { FiLock } from 'react-icons/fi';
 
 import { FormProvider, useForm } from 'react-hook-form';
@@ -22,6 +22,9 @@ type ResetPasswordFormData = z.infer<typeof schema>;
 
 const ResetPassword = () => {
 
+  // Evita um segundo envio enquanto o primeiro não termina.
+  const savingRef = useRef(false);
+
   const methods = useForm<ResetPasswordFormData>({
     resolver: zodResolver(schema),
     defaultValues: { password: '', password_confirmation: '' },
@@ -33,6 +36,10 @@ const ResetPassword = () => {
 
   const handleSubmit = useCallback(
     async (data: ResetPasswordFormData) => {
+      if (savingRef.current) {
+        return;
+      }
+      savingRef.current = true;
       try {
         const { password, password_confirmation } = data;
 
@@ -53,6 +60,8 @@ const ResetPassword = () => {
         });
         navigate('/')
       } catch {
+        // Só o erro libera a trava: depois do sucesso a página está saindo.
+        savingRef.current = false;
         addToast({
           type: 'error',
           title: 'Erro resetar senha',
