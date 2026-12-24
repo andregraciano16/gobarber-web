@@ -9,12 +9,14 @@ import {
     NextAppointment, 
     Content,
     Section,
-    Appointment
+    Appointment,
+    AvatarPlaceholder,
+    CanceledTag
  } from './styles';
 import { isToday, format, parseISO, isAfter } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
 import logoImg from '../../assets/logo.svg';
-import { FiPower, FiClock } from 'react-icons/fi';
+import { FiPower, FiClock, FiUser } from 'react-icons/fi';
 import { useAuth } from '../../hooks/auth';
 import { DayPicker } from 'react-day-picker';
 import { ptBR as dayPickerPtBR } from 'react-day-picker/locale';
@@ -35,11 +37,14 @@ interface Appointment {
    date: string;
    time?: string; // "HH:mm" no fuso da barbearia
    hourFormatted: string;
+   canceled_at?: string | null; // ausente na API antiga: ativo
    user: {
        name: string;
        avatar_url: string;
-   } 
+   } | null; // null: conta excluída
 }
+
+const REMOVED_CLIENT_NAME = 'Cliente removido';
 
 const MONTHS = [
     'Janeiro',
@@ -59,6 +64,37 @@ const MONTHS = [
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const ClientAvatar = ({ user }: Pick<Appointment, 'user'>) => {
+    if (!user) {
+        return (
+            <AvatarPlaceholder aria-hidden="true">
+                <FiUser />
+            </AvatarPlaceholder>
+        );
+    }
+
+    return <img src={user.avatar_url} alt={user.name} />;
+};
+
+const AppointmentRow = ({ appointment }: { appointment: Appointment }) => {
+    const canceled = Boolean(appointment.canceled_at);
+    const name = appointment.user?.name ?? REMOVED_CLIENT_NAME;
+
+    return (
+        <Appointment data-canceled={canceled || undefined}>
+            <span>
+                <FiClock/>
+                {canceled ? <s>{appointment.hourFormatted}</s> : appointment.hourFormatted}
+            </span>
+            <div>
+                <ClientAvatar user={appointment.user} />
+                <strong>{canceled ? <s>{name}</s> : name}</strong>
+                {canceled && <CanceledTag>Cancelado</CanceledTag>}
+            </div>
+        </Appointment>
+    );
+};
 
 const Dashboard = () => {
     const { signOut, user } = useAuth();
@@ -172,9 +208,13 @@ const Dashboard = () => {
     }, [appointments]);
 
     const nextAppointment = useMemo(() => {
-        return appointments.find(appointment => 
-            isAfter(parseISO(appointment.date), new Date()),
-        );
+        const now = new Date();
+
+        return appointments
+            .filter(appointment =>
+                !appointment.canceled_at && isAfter(parseISO(appointment.date), now),
+            )
+            .sort((a, b) => parseISO(a.date).getTime() - parseISO(b.date).getTime())[0];
     }, [appointments]);
 
     return (
@@ -212,11 +252,9 @@ const Dashboard = () => {
                     <NextAppointment>
                         <strong>Agendamento a seguir</strong>
                         <div>
-                            <img 
-                                src={nextAppointment.user.avatar_url}
-                                alt={nextAppointment.user.name} />
+                            <ClientAvatar user={nextAppointment.user} />
 
-                            <strong>{nextAppointment.user.name}</strong>
+                            <strong>{nextAppointment.user?.name ?? REMOVED_CLIENT_NAME}</strong>
                             <span>
                                 <FiClock />
                                 {nextAppointment.hourFormatted}
@@ -233,18 +271,7 @@ const Dashboard = () => {
                             )
                         }
                         {morningAppointments.map(appointment => (
-                            <Appointment key={appointment.id}>
-                                <span>
-                                    <FiClock/>
-                                    {appointment.hourFormatted}
-                                </span>
-                                <div>
-                                    <img 
-                                        src={appointment.user.avatar_url}
-                                        alt={appointment.user.name} />
-                                    <strong>{appointment.user.name}</strong>
-                                </div>
-                            </Appointment>
+                            <AppointmentRow key={appointment.id} appointment={appointment} />
                         ))}
                     
                     </Section>
@@ -257,18 +284,7 @@ const Dashboard = () => {
                             )
                         }
                         {afternoomAppointments.map(appointment => (
-                            <Appointment key={appointment.id}>
-                                <span>
-                                    <FiClock/>
-                                    {appointment.hourFormatted}
-                                </span>
-                                <div>
-                                    <img 
-                                        src={appointment.user.avatar_url}
-                                        alt={appointment.user.name} />
-                                    <strong>{appointment.user.name}</strong>
-                                </div>
-                            </Appointment>
+                            <AppointmentRow key={appointment.id} appointment={appointment} />
                         ))}
                     </Section>
 
