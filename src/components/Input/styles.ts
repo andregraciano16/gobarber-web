@@ -49,6 +49,15 @@ export const Container = styled.div<ContainerProps>`
     &::placeholder {
       color: #636360
     }
+
+    /* O Chrome pinta o campo preenchido por ele e ignora background e color: a sombra cobre o fundo. */
+    &:-webkit-autofill {
+      box-shadow: 0 0 0 100px #232129 inset;
+      -webkit-text-fill-color: #f4ede8;
+      caret-color: #f4ede8;
+      /* O Firefox usa um filtro no lugar do fundo. */
+      filter: none;
+    }
   }
 
   svg {
