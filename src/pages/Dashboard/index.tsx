@@ -11,8 +11,11 @@ import {
     Section,
     Appointment,
     Actions,
-    CanceledTag
+    CanceledTag,
+    CancelButton
  } from './styles';
+import CancelDialog from './CancelDialog';
+import type { CancelResult, CancelTarget } from './CancelDialog';
 import { isToday, format, parseISO, isAfter } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
 import logoImg from '../../assets/logo.svg';
@@ -35,6 +38,8 @@ interface Appointment {
    time?: string; // "HH:mm" no fuso da barbearia
    hourFormatted: string;
    canceled_at?: string | null; // ausente na API antiga: ativo
+   canceled_by_provider?: boolean; // ausente (API ou cache antigo): pelo cliente
+   authorUnknown?: boolean; // cancelado agora, antes de a agenda ser recarregada
    user: {
        name: string;
        avatar_url: string | null;
@@ -60,18 +65,46 @@ const MONTHS = [
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
+const MAX_TIMEOUT = 2 ** 31 - 1;
+
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const ClientAvatar = ({ user }: Pick<Appointment, 'user'>) => (
     <Avatar url={user?.avatar_url} alt={user?.name} />
 );
 
-const AppointmentRow = ({ appointment }: { appointment: Appointment }) => {
+const CanceledLabel = ({ appointment }: { appointment: Appointment }) => {
+    if (appointment.authorUnknown) {
+        return <CanceledTag>Cancelado</CanceledTag>;
+    }
+
+    return appointment.canceled_by_provider ? (
+        <CanceledTag>
+            Cancelado por você
+            <em>Horário bloqueado</em>
+        </CanceledTag>
+    ) : (
+        <CanceledTag>Cancelado pelo cliente</CanceledTag>
+    );
+};
+
+interface AppointmentRowProps {
+    appointment: Appointment;
+    onCancel(appointment: Appointment, button: HTMLButtonElement): void;
+}
+
+const AppointmentRow = ({ appointment, onCancel }: AppointmentRowProps) => {
     const canceled = Boolean(appointment.canceled_at);
     const name = appointment.user?.name ?? REMOVED_CLIENT_NAME;
 
+    const cancelable = !canceled && isAfter(parseISO(appointment.date), new Date());
+
     return (
-        <Appointment data-canceled={canceled || undefined}>
+        <Appointment
+            data-canceled={canceled || undefined}
+            data-appointment-id={appointment.id}
+            tabIndex={-1}
+        >
             <span>
                 <FiClock/>
                 {canceled ? <s>{appointment.hourFormatted}</s> : appointment.hourFormatted}
@@ -79,7 +112,16 @@ const AppointmentRow = ({ appointment }: { appointment: Appointment }) => {
             <div>
                 <ClientAvatar user={appointment.user} />
                 <strong>{canceled ? <s>{name}</s> : name}</strong>
-                {canceled && <CanceledTag>Cancelado</CanceledTag>}
+                {canceled && <CanceledLabel appointment={appointment} />}
+                {cancelable && (
+                    <CancelButton
+                        type="button"
+                        aria-label={`Cancelar agendamento de ${name} às ${appointment.hourFormatted}`}
+                        onClick={event => onCancel(appointment, event.currentTarget)}
+                    >
+                        Cancelar
+                    </CancelButton>
+                )}
             </div>
         </Appointment>
     );
@@ -96,6 +138,15 @@ const Dashboard = () => {
     const shownDateRef = useRef<Date | undefined>(undefined);
     // Agenda pode estar velha: recarrega na próxima consulta de avisos que funcionar.
     const staleRef = useRef(false);
+
+    const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+    // Para onde o foco vai quando o diálogo sai da tela.
+    const focusAfterCloseRef = useRef<() => void>(undefined);
+    const originRef = useRef<HTMLButtonElement | null>(null);
+    const headingRef = useRef<HTMLHeadingElement>(null);
+    const scheduleRef = useRef<HTMLDivElement>(null);
+    // Só força o render quando um horário começa: o botão e o "a seguir" mudam.
+    const [clock, setClock] = useState(0);
 
     const handleDateChange = useCallback((day: Date) => {
         setSelectDate(day);
@@ -154,6 +205,74 @@ const Dashboard = () => {
         return () => controller.abort();
     }, [selectDate, refresh, addToast]);
 
+    useEffect(() => {
+        const now = Date.now();
+        const next = Math.min(...appointments
+            .filter(appointment => !appointment.canceled_at)
+            .map(appointment => parseISO(appointment.date).getTime())
+            .filter(time => time > now));
+
+        if (!Number.isFinite(next)) return;
+
+        const timer = setTimeout(
+            () => setClock(current => current + 1),
+            Math.min(next - now, MAX_TIMEOUT),
+        );
+
+        return () => clearTimeout(timer);
+    }, [appointments, clock]);
+
+    useEffect(() => {
+        if (cancelTarget) return;
+        focusAfterCloseRef.current?.();
+        focusAfterCloseRef.current = undefined;
+    }, [cancelTarget]);
+
+    const handleCancelRequest = useCallback((appointment: Appointment, button: HTMLButtonElement) => {
+        originRef.current = button;
+        setCancelTarget({
+            id: appointment.id,
+            name: appointment.user?.name ?? REMOVED_CLIENT_NAME,
+            // Dia da lista na tela: o selecionado pode ainda estar carregando.
+            day: format(shownDateRef.current ?? selectDate, "'Dia' dd 'de' MMMM, cccc", {
+                locale: ptBR,
+            }),
+            hour: appointment.hourFormatted,
+        });
+    }, [selectDate]);
+
+    const handleCancelClose = useCallback((result: CancelResult) => {
+        const id = cancelTarget?.id;
+
+        focusAfterCloseRef.current = () => {
+            let element: HTMLElement | null | undefined;
+
+            if (result === 'canceled') {
+                element = Array.from(
+                    scheduleRef.current?.querySelectorAll<HTMLElement>('[data-appointment-id]') ?? [],
+                ).find(row => row.dataset.appointmentId === id);
+            } else if (result !== 'reload' && originRef.current?.isConnected) {
+                element = originRef.current;
+            }
+
+            (element ?? headingRef.current)?.focus();
+        };
+        setCancelTarget(null);
+
+        if (result === 'canceled') {
+            // Se a recarga falhar, o cartão não continua parecendo ativo.
+            setAppointments(current => current.map(appointment =>
+                appointment.id === id
+                    ? { ...appointment, canceled_at: new Date().toISOString(), authorUnknown: true }
+                    : appointment,
+            ));
+        }
+
+        if (result === 'canceled' || result === 'reload') {
+            setRefresh(current => current + 1);
+        }
+    }, [cancelTarget]);
+
     const selectedDateAsText = useMemo(() => {
         return format(selectDate, "'Dia' dd 'de' MMMM",  {
             locale: ptBR,
@@ -176,15 +295,12 @@ const Dashboard = () => {
         });
     }, [appointments]);
 
-    const nextAppointment = useMemo(() => {
-        const now = new Date();
-
-        return appointments
-            .filter(appointment =>
-                !appointment.canceled_at && isAfter(parseISO(appointment.date), now),
-            )
-            .sort((a, b) => parseISO(a.date).getTime() - parseISO(b.date).getTime())[0];
-    }, [appointments]);
+    // Sem useMemo: depende do horário atual, como o botão de cancelar.
+    const nextAppointment = appointments
+        .filter(appointment =>
+            !appointment.canceled_at && isAfter(parseISO(appointment.date), new Date()),
+        )
+        .sort((a, b) => parseISO(a.date).getTime() - parseISO(b.date).getTime())[0];
 
     return (
         <Container>
@@ -211,8 +327,8 @@ const Dashboard = () => {
             </Header>
 
             <Content>
-                <Schedule>
-                    <h1>Horários agendados</h1> 
+                <Schedule ref={scheduleRef}>
+                    <h1 ref={headingRef} tabIndex={-1}>Horários agendados</h1> 
                     <p>
                        {isToday(selectDate) &&  <span>Hoje</span>}
                         <span>{selectedDateAsText}</span>
@@ -241,7 +357,11 @@ const Dashboard = () => {
                             )
                         }
                         {morningAppointments.map(appointment => (
-                            <AppointmentRow key={appointment.id} appointment={appointment} />
+                            <AppointmentRow
+                                key={appointment.id}
+                                appointment={appointment}
+                                onCancel={handleCancelRequest}
+                            />
                         ))}
                     
                     </Section>
@@ -254,7 +374,11 @@ const Dashboard = () => {
                             )
                         }
                         {afternoomAppointments.map(appointment => (
-                            <AppointmentRow key={appointment.id} appointment={appointment} />
+                            <AppointmentRow
+                                key={appointment.id}
+                                appointment={appointment}
+                                onCancel={handleCancelRequest}
+                            />
                         ))}
                     </Section>
 
@@ -286,6 +410,9 @@ const Dashboard = () => {
                 </Calendar>
             </Content>
 
+            {cancelTarget && (
+                <CancelDialog target={cancelTarget} onClose={handleCancelClose} />
+            )}
         </Container>
     )
 };
