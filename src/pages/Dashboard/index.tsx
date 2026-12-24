@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect, useMemo } from 'react';
+import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { 
     Container, 
     Header, 
@@ -10,13 +10,13 @@ import {
     Content,
     Section,
     Appointment,
-    AvatarPlaceholder,
+    Actions,
     CanceledTag
  } from './styles';
 import { isToday, format, parseISO, isAfter } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
 import logoImg from '../../assets/logo.svg';
-import { FiPower, FiClock, FiUser } from 'react-icons/fi';
+import { FiPower, FiClock } from 'react-icons/fi';
 import { useAuth } from '../../hooks/auth';
 import { DayPicker } from 'react-day-picker';
 import { ptBR as dayPickerPtBR } from 'react-day-picker/locale';
@@ -26,11 +26,8 @@ import api from '../../services/api';
 import { isUnauthorized } from '../../services/unauthorized';
 import { useToast } from '../../hooks/toast';
 import { Link } from 'react-router-dom';
-
-interface MonthAvailabilityItem {
-    day: number;
-    available: boolean;
-}
+import Avatar from '../../components/Avatar';
+import Notifications from '../../components/Notifications';
 
 interface Appointment {
    id: string;
@@ -40,7 +37,7 @@ interface Appointment {
    canceled_at?: string | null; // ausente na API antiga: ativo
    user: {
        name: string;
-       avatar_url: string;
+       avatar_url: string | null;
    } | null; // null: conta excluída
 }
 
@@ -65,17 +62,9 @@ const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-const ClientAvatar = ({ user }: Pick<Appointment, 'user'>) => {
-    if (!user) {
-        return (
-            <AvatarPlaceholder aria-hidden="true">
-                <FiUser />
-            </AvatarPlaceholder>
-        );
-    }
-
-    return <img src={user.avatar_url} alt={user.name} />;
-};
+const ClientAvatar = ({ user }: Pick<Appointment, 'user'>) => (
+    <Avatar url={user?.avatar_url} alt={user?.name} />
+);
 
 const AppointmentRow = ({ appointment }: { appointment: Appointment }) => {
     const canceled = Boolean(appointment.canceled_at);
@@ -101,44 +90,29 @@ const Dashboard = () => {
     const { addToast } = useToast();
     
     const [selectDate, setSelectDate] = useState(new Date());
-    const [currentMonth, setCurrentMonth] = useState(new Date());
-    const [monthAvailability, setMonthAvailability] = useState<MonthAvailabilityItem[]>([]);
     const [appointments, setAppointments] = useState<Appointment[]>([]);
+    const [refresh, setRefresh] = useState(0);
+    // Dia cuja carga já terminou: recarregar o mesmo dia não limpa nem avisa falha.
+    const shownDateRef = useRef<Date | undefined>(undefined);
+    // Agenda pode estar velha: recarrega na próxima consulta de avisos que funcionar.
+    const staleRef = useRef(false);
 
     const handleDateChange = useCallback((day: Date) => {
         setSelectDate(day);
     }, [])
-    
-    const handleMonthChange = useCallback((month: Date) => {
-        setCurrentMonth(month);
+
+    const handleNotificationsQuery = useCallback((mayBeStale: boolean) => {
+        if (mayBeStale || staleRef.current) {
+            staleRef.current = false;
+            setRefresh(current => current + 1);
+        }
     }, []);
-    
-    useEffect(() => {
-        const controller = new AbortController();
-
-        api.get(`/providers/${user.id}/month-availability`, {
-            params: {
-                year: currentMonth.getFullYear(),
-                month:currentMonth.getMonth() + 1,
-            },
-            signal: controller.signal,
-        }).then(response => {
-            setMonthAvailability(response.data);
-        }).catch(err => {
-            if (axios.isCancel(err) || isUnauthorized(err)) return;
-            setMonthAvailability([]);
-            addToast({
-                type: 'error',
-                title: 'Erro ao carregar disponibilidade',
-                description: 'Não foi possível carregar os dias disponíveis do mês',
-            });
-        });
-
-        return () => controller.abort();
-    }, [currentMonth, user.id, addToast])
 
     useEffect(() => {
         const controller = new AbortController();
+        const silent = shownDateRef.current === selectDate;
+        // Esta carga substitui a pendência, inclusive ao trocar o dia.
+        staleRef.current = false;
 
         api.get<Appointment[]>('/appointments/me', {
             params: {
@@ -159,10 +133,16 @@ const Dashboard = () => {
                 }
             });
 
+            shownDateRef.current = selectDate;
             setAppointments(appointmentsFormatted);
         })
         .catch(err => {
             if (axios.isCancel(err) || isUnauthorized(err)) return;
+            if (silent) {
+                staleRef.current = true;
+                return;
+            }
+            shownDateRef.current = selectDate;
             setAppointments([]);
             addToast({
                 type: 'error',
@@ -172,19 +152,8 @@ const Dashboard = () => {
         });
 
         return () => controller.abort();
-    }, [selectDate, addToast]);
-    const disabledDays = useMemo(() => {
-        const dates = monthAvailability
-            .filter(monthDay => monthDay.available === false)
-            .map(monthDay => {
-                const year = currentMonth.getFullYear();
-                const month = currentMonth.getMonth();
+    }, [selectDate, refresh, addToast]);
 
-                return new Date(year, month, monthDay.day);
-            });
-        return dates;
-    }, [currentMonth, monthAvailability])
-    
     const selectedDateAsText = useMemo(() => {
         return format(selectDate, "'Dia' dd 'de' MMMM",  {
             locale: ptBR,
@@ -223,9 +192,7 @@ const Dashboard = () => {
                 <HeaderContent>
                     <img src = {logoImg} alt= "GoBarber" />
                     <Profile>
-                        <img
-                        src={user.avatar_url}
-                        alt={user.name}/>
+                        <Avatar url={user.avatar_url} alt={user.name} />
                         <div>
                             <span>Bem-vindo, </span>
                             <Link to="/profile">
@@ -233,10 +200,13 @@ const Dashboard = () => {
                             </Link>
                         </div>
                     </Profile>
-                
-                    <button type="button" onClick={signOut} >
-                        <FiPower />
-                    </button>
+
+                    <Actions>
+                        <Notifications onQuery={handleNotificationsQuery} />
+                        <button type="button" onClick={signOut} aria-label="Sair">
+                            <FiPower />
+                        </button>
+                    </Actions>
                 </HeaderContent>
             </Header>
 
@@ -297,14 +267,11 @@ const Dashboard = () => {
                         locale={dayPickerPtBR}
                         navLayout="around"
                         startMonth={new Date()}
-                        month={currentMonth}
-                        onMonthChange={handleMonthChange}
                         selected={selectDate}
                         onSelect={handleDateChange}
                         disabled={[
                             { dayOfWeek: [0, 6] },
                             { before: new Date() },
-                            ...disabledDays,
                         ]}
                         modifiers={{
                             available: { dayOfWeek: [1, 2, 3, 4, 5] },
