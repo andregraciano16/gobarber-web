@@ -80,6 +80,7 @@ const SignIn = () => {
           <FormProvider {...methods}>
             <form onSubmit={methods.handleSubmit(handleSubmit)}>
               <h1>Faça seu login</h1>
+              <p>Painel dos barbeiros: conta nova precisa ser liberada para usar.</p>
 
               <Input name="email" icon={FiMail} placeholder="E-mail" />
 

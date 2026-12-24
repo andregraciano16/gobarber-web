@@ -110,6 +110,8 @@ beforeEach(() => {
     requests.push(config);
     const handler = config.url === '/appointments/me'
       ? appointments
+      // A conferência do perfil responde logo: a agenda espera por ela.
+      : config.url === '/profile' ? () => ({ status: 200, data: { id: '1' } })
       : config.url === '/closed-days' ? () => ({ status: 200, data: [] })
       : config.method === 'patch' ? patch : notifications;
     const { status, data } = await handler(config);

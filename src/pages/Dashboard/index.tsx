@@ -1,16 +1,12 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { 
     Container, 
-    Header, 
-    HeaderContent, 
-    Profile, 
     Schedule, 
     Calendar, 
     NextAppointment, 
     Content,
     Section,
     Appointment,
-    Actions,
     CanceledTag,
     ActionButton,
     DayTitle,
@@ -24,8 +20,7 @@ import type { DayTarget } from './DayDialog';
 import type { ConfirmResult } from './ConfirmDialog';
 import { isToday, format, parseISO, isAfter, addYears } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
-import logoImg from '../../assets/logo.svg';
-import { FiPower, FiClock } from 'react-icons/fi';
+import { FiClock } from 'react-icons/fi';
 import { useAuth } from '../../hooks/auth';
 import { DayPicker } from 'react-day-picker';
 import { ptBR as dayPickerPtBR } from 'react-day-picker/locale';
@@ -34,9 +29,9 @@ import axios from 'axios';
 import api from '../../services/api';
 import { isUnauthorized } from '../../services/unauthorized';
 import { useToast } from '../../hooks/toast';
-import { Link } from 'react-router-dom';
 import Avatar from '../../components/Avatar';
 import Notifications from '../../components/Notifications';
+import DashboardHeader from './DashboardHeader';
 
 interface Appointment {
    id: string;
@@ -99,6 +94,10 @@ const MONTHS = [
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 const MAX_TIMEOUT = 2 ** 31 - 1;
+
+// 403: a conta deixou de ser de barbeiro.
+const isForbidden = (error: unknown) =>
+    axios.isAxiosError(error) && error.response?.status === 403;
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -184,7 +183,7 @@ const AppointmentRow = ({
 };
 
 const Dashboard = () => {
-    const { signOut, user } = useAuth();
+    const { refreshProfile } = useAuth();
     const { addToast } = useToast();
     
     const [selectDate, setSelectDate] = useState(new Date());
@@ -256,8 +255,11 @@ const Dashboard = () => {
             shownDateRef.current = selectDate;
             setAgenda({ day: dayKey(selectDate), loaded: true, list: appointmentsFormatted });
         })
-        .catch(err => {
+        .catch(async err => {
             if (axios.isCancel(err) || isUnauthorized(err)) return;
+            // Confirmado cliente, a tela troca sem avisar erro.
+            if (isForbidden(err) && (await refreshProfile()) === false) return;
+            if (controller.signal.aborted) return;
             if (silent) {
                 staleRef.current = true;
                 return;
@@ -286,11 +288,15 @@ const Dashboard = () => {
             // Sem aviso. 404 é a API antiga: repetir não adianta.
             if (controller.signal.aborted) return;
             if (axios.isAxiosError(err) && err.response?.status === 404) return;
+            if (isForbidden(err)) {
+                refreshProfile();
+                return;
+            }
             staleRef.current = true;
         });
 
         return () => controller.abort();
-    }, [selectDate, refresh, addToast]);
+    }, [selectDate, refresh, addToast, refreshProfile]);
 
     useEffect(() => {
         const now = Date.now();
@@ -458,27 +464,9 @@ const Dashboard = () => {
 
     return (
         <Container>
-            <Header>
-                <HeaderContent>
-                    <img src = {logoImg} alt= "GoBarber" />
-                    <Profile>
-                        <Avatar url={user.avatar_url} alt={user.name} />
-                        <div>
-                            <span>Bem-vindo, </span>
-                            <Link to="/profile">
-                                <strong>{user.name}</strong>
-                            </Link>
-                        </div>
-                    </Profile>
-
-                    <Actions>
-                        <Notifications onQuery={handleNotificationsQuery} />
-                        <button type="button" onClick={signOut} aria-label="Sair">
-                            <FiPower />
-                        </button>
-                    </Actions>
-                </HeaderContent>
-            </Header>
+            <DashboardHeader>
+                <Notifications onQuery={handleNotificationsQuery} />
+            </DashboardHeader>
 
             <Content>
                 <Schedule ref={scheduleRef}>

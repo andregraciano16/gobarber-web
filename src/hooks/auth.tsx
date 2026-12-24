@@ -1,4 +1,4 @@
-import { createContext, useCallback, useState, useContext, useLayoutEffect, useRef } from 'react';
+import { createContext, useCallback, useState, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { isAxiosError } from 'axios';
 import type { InternalAxiosRequestConfig } from 'axios';
@@ -11,6 +11,7 @@ interface User {
   name: string;
   email: string;
   avatar_url: string | null;
+  is_provider?: boolean; // ausente (API antiga): painel normal
 }
 
 interface SignInCredentials {
@@ -29,7 +30,14 @@ interface AuthContextData {
   signOut(): void;
   updateUser(user: User): void
   updateProfile(formData: Record<string, string>): Promise<void>;
+  // Verdadeiro só enquanto a sessão salva é conferida na abertura do app.
+  checkingProfile: boolean;
+  // Devolve o is_provider lido; undefined em falha ou na API antiga.
+  refreshProfile(): Promise<boolean | undefined>;
 }
+
+// Com a API fora a tela não pode ficar presa esperando.
+const PROFILE_TIMEOUT = 5_000;
 
 type RequestConfig = InternalAxiosRequestConfig & { retried?: boolean };
 
@@ -81,6 +89,9 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     return {} as AuthState;
   });
+
+  const [ checkingProfile, setCheckingProfile ] = useState(() => Boolean(data.token));
+  const profileRequestRef = useRef<{ token: string; promise: Promise<boolean | undefined> }>(undefined);
 
   // Sessão vigente, lida fora do ciclo de render.
   const sessionRef = useRef(data);
@@ -172,6 +183,7 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     storeSession({ token, user });
     applySession({ token, user });
+    setCheckingProfile(false);
   }, [applySession]);
 
   const signOut = useCallback(() => {
@@ -180,6 +192,7 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.removeItem('@GoBarber:user');
 
     applySession({} as AuthState);
+    setCheckingProfile(false);
 
   }, [applySession]);
 
@@ -240,8 +253,68 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
     await request;
   }, [saveUser]);
 
+  // O usuário salvo pode estar desatualizado. Falhas não avisam nem deslogam (o 401 segue o interceptor).
+  const refreshProfile = useCallback((): Promise<boolean | undefined> => {
+    const { token, user } = sessionRef.current;
+
+    if (!token) {
+      return Promise.resolve(undefined);
+    }
+
+    if (profileRequestRef.current?.token === token) {
+      return profileRequestRef.current.promise;
+    }
+
+    // Outra aba pode ter salvo dados mais novos do mesmo usuário.
+    const latestUser = () => {
+      const stored = readStoredSession()?.user;
+      return stored?.id === user.id ? stored : sessionRef.current.user;
+    };
+    const avatarBefore = latestUser().avatar_url;
+
+    const promise = api.get('/profile', { timeout: PROFILE_TIMEOUT })
+      .then((response) => {
+        const remote = response.data as Partial<User> | null;
+
+        if (remote?.id !== user.id) {
+          return undefined;
+        }
+
+        const latest = latestUser();
+        const isProvider = typeof remote.is_provider === 'boolean' ? remote.is_provider : undefined;
+        // Foto trocada durante a espera prevalece.
+        const avatarUrl = latest.avatar_url === avatarBefore ? remote.avatar_url : undefined;
+
+        // Nome e e-mail ficam com a tela de perfil.
+        saveUser(token, {
+          ...latest,
+          avatar_url: avatarUrl !== undefined ? avatarUrl : latest.avatar_url,
+          is_provider: isProvider,
+        });
+
+        return isProvider;
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (profileRequestRef.current?.promise === promise) {
+          profileRequestRef.current = undefined;
+        }
+      });
+
+    profileRequestRef.current = { token, promise };
+    return promise;
+  }, [saveUser]);
+
+  useEffect(() => {
+    if (sessionRef.current.token) {
+      refreshProfile().finally(() => setCheckingProfile(false));
+    }
+  }, [refreshProfile]);
+
   return (
-    <AuthContext.Provider value = {{ user: data.user, signIn, signOut, updateUser, updateProfile }}>
+    <AuthContext.Provider
+      value = {{ user: data.user, signIn, signOut, updateUser, updateProfile, checkingProfile, refreshProfile }}
+    >
       { children }
     </AuthContext.Provider>
   );

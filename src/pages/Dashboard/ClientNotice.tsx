@@ -1,0 +1,15 @@
+import DashboardHeader from './DashboardHeader';
+import { Container, Notice } from './styles';
+
+const ClientNotice = () => (
+    <Container>
+        <DashboardHeader />
+        <Notice>
+            <h1>Este painel é só para barbeiros</h1>
+            <p>Para agendar um horário, use o aplicativo GoBarber.</p>
+            <p>Se você é barbeiro, peça a liberação ao responsável pela barbearia.</p>
+        </Notice>
+    </Container>
+);
+
+export default ClientNotice;

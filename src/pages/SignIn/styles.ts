@@ -4,7 +4,8 @@ import { shade } from 'polished';
 import signInBackgroundImg from '../../assets/sign-in-background.png';
 
 export const Container = styled.div`
-  height: 100vh;
+  // Em janela baixa a página rola, sem cortar o topo do conteúdo centralizado.
+  min-height: 100vh;
 
   display: flex;
   align-items: stretch;
@@ -47,6 +48,13 @@ export const AnimationContainer = styled.div`
 
     h1 {
       margin-bottom: 24px;
+    }
+
+    p {
+      margin: -12px 0 16px;
+      color: #999591;
+      font-size: 14px;
+      line-height: 20px;
     }
 
     a {
