@@ -233,6 +233,7 @@ export const Section = styled.section`
 // Não é um span: os estilos de span do cartão não podem atingir a etiqueta.
 export const CanceledTag = styled.small`
     flex-shrink: 0;
+    max-width: 100%;
     margin-left: auto;
     padding: 4px 8px;
     border: 1px solid #f4ede8;
@@ -240,6 +241,103 @@ export const CanceledTag = styled.small`
     color: #f4ede8;
     font-size: 14px;
     font-weight: 500;
+
+    em {
+        display: block;
+        font-size: 12px;
+        font-style: normal;
+        font-weight: 400;
+    }
+`;
+
+export const CancelButton = styled.button`
+    flex-shrink: 0;
+    max-width: 100%;
+    margin-left: auto;
+    padding: 8px 12px;
+    background: transparent;
+    border: 1px solid #999591;
+    border-radius: 6px;
+    color: #f4ede8;
+    font-size: 14px;
+
+    &:hover {
+        border-color: #ff9000;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #ff9000;
+        outline-offset: 2px;
+    }
+`;
+
+export const Dialog = styled.dialog`
+    /* O reset global zera a margem que centraliza o diálogo. */
+    margin: auto;
+    width: min(440px, calc(100vw - 32px));
+    padding: 32px;
+    background: #28262e;
+    border: 1px solid #3e3b47;
+    border-radius: 10px;
+    color: #f4ede8;
+    overflow-wrap: anywhere;
+
+    &::backdrop {
+        background: rgba(0, 0, 0, 0.7);
+    }
+
+    h2 {
+        margin-bottom: 16px;
+        font-size: 24px;
+    }
+
+    strong,
+    time {
+        display: block;
+    }
+
+    time {
+        margin-top: 4px;
+        color: #ff9000;
+    }
+
+    p {
+        margin-top: 16px;
+        line-height: 24px;
+    }
+
+    footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 12px;
+        margin-top: 24px;
+    }
+
+    button {
+        padding: 12px 16px;
+        background: transparent;
+        border: 1px solid #999591;
+        border-radius: 10px;
+        color: #f4ede8;
+        font-weight: 500;
+    }
+
+    button:last-child {
+        background: #ff9000;
+        border-color: #ff9000;
+        color: #312e38;
+    }
+
+    button:focus-visible {
+        outline: 2px solid #f4ede8;
+        outline-offset: 2px;
+    }
+
+    button[aria-disabled='true'] {
+        cursor: wait;
+        opacity: 0.6;
+    }
 `;
 
 export const Appointment = styled.div`
@@ -248,6 +346,12 @@ export const Appointment = styled.div`
 
     & + div {
         margin-top: 16px;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #ff9000;
+        outline-offset: 4px;
+        border-radius: 10px;
     }
 
     span {
@@ -264,7 +368,8 @@ export const Appointment = styled.div`
     div {
         flex:1;
         min-width: 0;
-        gap: 0 16px;
+        flex-wrap: wrap;
+        gap: 8px 16px;
         background: #3e3b47;
         display: flex;
         align-items: center;
@@ -280,6 +385,8 @@ export const Appointment = styled.div`
         }
 
         strong {
+            /* Base fixa: nome longo quebra ao lado do botão; sem espaço, o botão desce. */
+            flex: 1 1 56px;
             margin-left: 8px;
             min-width: 0;
             overflow-wrap: anywhere;

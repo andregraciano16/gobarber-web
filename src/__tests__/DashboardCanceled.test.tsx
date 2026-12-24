@@ -78,7 +78,7 @@ describe('agendamentos cancelados', () => {
   it.each([undefined, null])('trata canceled_at %j como ativo', async (canceled_at) => {
     await renderDashboard([appointment('Ana', 9, { canceled_at })], 'Ana');
 
-    expect(screen.queryByText('Cancelado')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Cancelado/)).not.toBeInTheDocument();
     expect(section('Manhã').getByText('Ana').closest('s')).toBeNull();
     expect(nextAppointment().getByText('Ana')).toBeInTheDocument();
   });
@@ -94,10 +94,10 @@ describe('agendamentos cancelados', () => {
 
     expect(section('Manhã').getByText('Ana').tagName).toBe('S');
     expect(section('Manhã').getByText('09:00').tagName).toBe('S');
-    expect(section('Manhã').getByText('Cancelado').tagName).not.toBe('SPAN');
+    expect(section('Manhã').getByText('Cancelado pelo cliente').tagName).not.toBe('SPAN');
     expect(section('Tarde').getByText('Bia').tagName).toBe('S');
     expect(section('Tarde').getByText('14:00').tagName).toBe('S');
-    expect(section('Tarde').getByText('Cancelado')).toBeInTheDocument();
+    expect(section('Tarde').getByText('Cancelado pelo cliente')).toBeInTheDocument();
     expect(row('Ana')).toHaveAttribute('data-canceled');
     expect(screen.getByText('Ana').closest('[aria-hidden="true"]')).toBeNull();
   });
@@ -115,7 +115,7 @@ describe('agendamentos cancelados', () => {
     );
 
     expect(section('Manhã').getAllByText('09:00')).toHaveLength(3);
-    expect(section('Manhã').getAllByText('Cancelado')).toHaveLength(2);
+    expect(section('Manhã').getAllByText('Cancelado pelo cliente')).toHaveLength(2);
     expect(row('Caio')).not.toHaveAttribute('data-canceled');
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
@@ -162,7 +162,7 @@ describe('agendamentos cancelados', () => {
     );
 
     expect(section('Tarde').getByText('Cliente removido').tagName).toBe('S');
-    expect(section('Tarde').getByText('Cancelado')).toBeInTheDocument();
+    expect(section('Tarde').getByText('Cancelado pelo cliente')).toBeInTheDocument();
   });
 
   it('mostra um nome de 100 caracteres inteiro', async () => {
