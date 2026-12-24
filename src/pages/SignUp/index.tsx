@@ -73,7 +73,7 @@ const SignUp = () => {
       addToast({
         type: 'success',
         title: 'Cadastro realizado!',
-        description: 'Você já pode fazer seu logon no GoBarber'
+        description: 'Para usar o painel, peça a liberação da conta como barbeiro ao responsável pela barbearia.'
       });
       navigate('/');
 
@@ -99,6 +99,7 @@ const SignUp = () => {
           <FormProvider {...methods}>
             <form onSubmit={methods.handleSubmit(handleSubmit)}>
               <h1>Faça seu Cadastro</h1>
+              <p>Para usar o painel, a conta nova precisa ser liberada como barbeiro.</p>
 
               <Input
                 name="name"

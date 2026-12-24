@@ -102,7 +102,7 @@ const Profile = () => {
       const { name, email } = parsed.data;
 
       if (name !== current.name || email !== current.email) {
-        // GET /profile não devolve avatar_url: mantém o restante do usuário local.
+        // Só nome e e-mail: mantém o restante do usuário local.
         updateUserRef.current({ ...current, name, email });
       }
 

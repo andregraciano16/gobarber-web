@@ -43,6 +43,8 @@ export const Profile = styled.div`
     display: flex;
     align-items: center;
     margin-left: 80px;
+    min-width: 0;
+    margin-right: 24px;
 
     img {
         width: 56px;
@@ -60,6 +62,8 @@ export const Profile = styled.div`
         flex-direction: column;
         margin-left: 16px;
         line-height: 24px;
+        min-width: 0;
+        overflow-wrap: anywhere;
     }
 
     span {
@@ -73,6 +77,25 @@ export const Profile = styled.div`
         &:hover {
             opacity: 0.8;
         }
+    }
+`;
+
+export const Notice = styled.main`
+    max-width: 640px;
+    margin: 64px auto;
+    padding: 0 16px;
+    text-align: center;
+    overflow-wrap: anywhere;
+
+    h1 {
+        margin-bottom: 24px;
+        font-size: 36px;
+    }
+
+    p {
+        margin-top: 16px;
+        color: #f4ede8;
+        line-height: 24px;
     }
 `;
 

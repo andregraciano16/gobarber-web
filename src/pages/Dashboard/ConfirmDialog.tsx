@@ -5,6 +5,7 @@ import { isAxiosError } from 'axios';
 import { isUnauthorized } from '../../services/unauthorized';
 import { rateLimitMessage } from '../../services/rateLimit';
 import { useToast } from '../../hooks/toast';
+import { useAuth } from '../../hooks/auth';
 import { Dialog } from './styles';
 
 // Sem limite, uma requisição pendurada deixaria o diálogo preso.
@@ -42,6 +43,7 @@ const ConfirmDialog = ({
     onClose,
 }: ConfirmDialogProps) => {
     const { addToast } = useToast();
+    const { refreshProfile } = useAuth();
     const [sending, setSending] = useState(false);
     // O estado só muda no próximo render: a ref barra o clique repetido.
     const sendingRef = useRef(false);
@@ -75,6 +77,17 @@ const ConfirmDialog = ({
             }
 
             const status = isAxiosError(error) ? error.response?.status : undefined;
+
+            // Marca de barbeiro removida: a releitura troca a tela.
+            if (status === 403 && (await refreshProfile()) === false) {
+                addToast({
+                    type: 'error',
+                    title: 'Sem acesso ao painel',
+                    description: 'Sua conta não tem mais acesso ao painel.',
+                });
+                return;
+            }
+
             const rateLimit = rateLimitMessage(error);
 
             addToast({

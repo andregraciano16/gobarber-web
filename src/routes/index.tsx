@@ -7,7 +7,7 @@ import SignUp from '../pages/SignUp';
 import ResetPassword from '../pages/ResetPassword';
 import ForgotPassword from '../pages/ForgotPassword';
 
-import Dashboard from '../pages/Dashboard';
+import DashboardGate from '../pages/Dashboard/DashboardGate';
 import Profile from '../pages/Profile';
 
 const Routes = () => (
@@ -20,7 +20,7 @@ const Routes = () => (
     </Route>
 
     <Route element={<PrivateRoute />}>
-      <Route path="/dashboard" element={<Dashboard />} />
+      <Route path="/dashboard" element={<DashboardGate />} />
       <Route path="/profile" element={<Profile />} />
     </Route>
 

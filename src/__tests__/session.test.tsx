@@ -143,7 +143,9 @@ describe('sessão', () => {
 
   describe('401', () => {
     it('vários 401 simultâneos: um aviso só, sem o erro da tela, e volta para o login', async () => {
-      handler = () => ({ status: 401 });
+      // O perfil responde: a agenda só pede os dados depois dele.
+      handler = (config) =>
+        routeOf(config) === 'get profile' ? { status: 200, data: joao } : { status: 401 };
       renderAt('/dashboard');
 
       expect(await screen.findByText('Faça seu login')).toBeInTheDocument();
