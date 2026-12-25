@@ -45,4 +45,16 @@ jobs:
 
       - name: Checar tipos e fazer o build
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        env:
+          VITE_API_URL: https://api.example.com
         run: yarn build
+
+      - name: Conferir que o build falha sem VITE_API_URL
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          if yarn vite build > "$RUNNER_TEMP/sem-api.log" 2>&1; then
+            echo "O build deveria ter falhado sem VITE_API_URL."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/sem-api.log"
+          grep -F "VITE_API_URL não definida" "$RUNNER_TEMP/sem-api.log"

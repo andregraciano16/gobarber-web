@@ -253,6 +253,24 @@ export const Section = styled.section`
       }
 `;
 
+export const LoadError = styled.div`
+    margin-top: 48px;
+
+    p {
+        color: #f4ede8;
+        line-height: 24px;
+    }
+
+    button {
+        margin-top: 16px;
+    }
+
+    button[aria-disabled='true'] {
+        cursor: wait;
+        opacity: 0.6;
+    }
+`;
+
 // Não é um span: os estilos de span do cartão não podem atingir a etiqueta.
 export const CanceledTag = styled.small`
     flex-shrink: 0;
