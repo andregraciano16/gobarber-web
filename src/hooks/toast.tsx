@@ -41,7 +41,11 @@ const ToastProvider = ({ children }: { children: ReactNode }) => {
       title,
       description,
     };
-    setMessages((oldMessages) => [...oldMessages, toast]);
+    // Um aviso igual ainda na tela dá lugar ao novo, em vez de empilhar (ex.: várias falhas seguidas).
+    setMessages((oldMessages) => [...oldMessages.filter(message =>
+      message.leaving || message.type !== type ||
+      message.title !== title || message.description !== description,
+    ), toast]);
   }, []);
 
   const removeToast = useCallback((id: string) => {

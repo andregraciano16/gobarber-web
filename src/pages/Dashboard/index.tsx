@@ -10,7 +10,8 @@ import {
     CanceledTag,
     ActionButton,
     DayTitle,
-    ClosedDay
+    ClosedDay,
+    LoadError
  } from './styles';
 import CancelDialog from './CancelDialog';
 import type { AppointmentTarget } from './CancelDialog';
@@ -28,6 +29,7 @@ import 'react-day-picker/style.css';
 import axios from 'axios';
 import api from '../../services/api';
 import { isUnauthorized } from '../../services/unauthorized';
+import { rateLimitMessage } from '../../services/rateLimit';
 import { useToast } from '../../hooks/toast';
 import Avatar from '../../components/Avatar';
 import Notifications from '../../components/Notifications';
@@ -52,6 +54,7 @@ interface Agenda {
     day?: string; // "yyyy-MM-dd" da lista na tela
     loaded: boolean;
     list: Appointment[];
+    error?: { detail?: string }; // a carga do dia falhou
 }
 
 type Confirmation =
@@ -196,6 +199,9 @@ const Dashboard = () => {
     const shownDateRef = useRef<Date | undefined>(undefined);
     // Agenda pode estar velha: recarrega na próxima consulta de avisos que funcionar.
     const staleRef = useRef(false);
+    // "Tentar de novo" em andamento.
+    const [retrying, setRetrying] = useState(false);
+    const retryRef = useRef<HTMLButtonElement>(null);
 
     const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
     // Para onde o foco vai quando o diálogo sai da tela.
@@ -216,9 +222,21 @@ const Dashboard = () => {
 
     const handleDateChange = useCallback((day: Date) => {
         // Ao voltar a um dia, o estado guardado não vale até ser recarregado.
-        if (dayKey(day) !== dayKey(selectDate)) forgetDay(dayKey(day));
+        if (dayKey(day) !== dayKey(selectDate)) {
+            forgetDay(dayKey(day));
+            setAgenda(current => ({ ...current, error: undefined }));
+        }
+        setRetrying(false);
         setSelectDate(day);
     }, [selectDate, forgetDay])
+
+    const handleRetry = useCallback(() => {
+        if (retrying) return;
+        // Sem isto a carga seria silenciosa e uma nova falha não avisaria.
+        shownDateRef.current = undefined;
+        setRetrying(true);
+        setRefresh(current => current + 1);
+    }, [retrying]);
 
     const handleNotificationsQuery = useCallback((mayBeStale: boolean) => {
         if (mayBeStale || staleRef.current) {
@@ -252,6 +270,11 @@ const Dashboard = () => {
                 }
             });
 
+            // O botão vai sumir: o foco não pode se perder.
+            if (retryRef.current && document.activeElement === retryRef.current) {
+                headingRef.current?.focus();
+            }
+            setRetrying(false);
             shownDateRef.current = selectDate;
             setAgenda({ day: dayKey(selectDate), loaded: true, list: appointmentsFormatted });
         })
@@ -264,12 +287,14 @@ const Dashboard = () => {
                 staleRef.current = true;
                 return;
             }
+            const detail = rateLimitMessage(err);
+            setRetrying(false);
             shownDateRef.current = selectDate;
-            setAgenda({ day: dayKey(selectDate), loaded: false, list: [] });
+            setAgenda({ day: dayKey(selectDate), loaded: false, list: [], error: { detail } });
             addToast({
                 type: 'error',
                 title: 'Erro ao carregar agendamentos',
-                description: 'Não foi possível carregar os agendamentos do dia',
+                description: detail ?? 'Não foi possível carregar os agendamentos do dia',
             });
         });
 
@@ -417,6 +442,11 @@ const Dashboard = () => {
     // Os cartões seguem o dia da lista na tela, que pode não ser o selecionado.
     const listClosed: boolean | undefined = agenda.day ? closedDays[agenda.day] : undefined;
 
+    // Só com a carga do dia selecionado dá para afirmar algo sobre ele.
+    const dayLoaded = agenda.loaded && agenda.day === selectedDay;
+    const loadError = agenda.day === selectedDay ? agenda.error : undefined;
+    const emptyText = dayLoaded ? 'Nenhum agendamento neste período' : 'Carregando...';
+
     const renderRow = (appointment: Appointment) => (
         <AppointmentRow
             key={appointment.id}
@@ -474,8 +504,9 @@ const Dashboard = () => {
                         <h1 ref={headingRef} tabIndex={-1}>Horários agendados</h1>
                         {dayClosed !== undefined &&
                             selectedDay >= dayKey(new Date()) &&
-                            // A API só fecha até um ano à frente; reabrir não tem limite.
-                            (dayClosed || selectedDay <= dayKey(addYears(new Date(), 1))) && (
+                            // Fechar exige a agenda do dia; a API só fecha até um ano à frente.
+                            // Reabrir não depende dela nem tem limite.
+                            (dayClosed || (dayLoaded && selectedDay <= dayKey(addYears(new Date(), 1)))) && (
                             <ActionButton
                                 type="button"
                                 data-day={selectedDay}
@@ -509,26 +540,38 @@ const Dashboard = () => {
                     </NextAppointment>
                     )}
 
+                    {loadError ? (
+                    <LoadError>
+                        <div role="alert">
+                            <p>Não foi possível carregar os agendamentos deste dia.</p>
+                            {loadError.detail && <p>{loadError.detail}</p>}
+                        </div>
+                        {/* aria-disabled em vez de disabled: o foco continua no botão. */}
+                        <ActionButton
+                            ref={retryRef}
+                            type="button"
+                            aria-disabled={retrying}
+                            onClick={handleRetry}
+                        >
+                            {retrying ? 'Tentando...' : 'Tentar de novo'}
+                        </ActionButton>
+                    </LoadError>
+                    ) : (
+                    <>
                     <Section>
                         <strong>Manhã</strong>
-                        {
-                            morningAppointments.length === 0 && (
-                                <p>Nenhum agendamento neste período</p>
-                            )
-                        }
+                        {morningAppointments.length === 0 && <p>{emptyText}</p>}
                         {morningAppointments.map(renderRow)}
                     
                     </Section>
 
                     <Section>
                         <strong>Tarde</strong>
-                        {
-                            afternoomAppointments.length === 0 && (
-                                <p>Nenhum agendamento neste período</p>
-                            )
-                        }
+                        {afternoomAppointments.length === 0 && <p>{emptyText}</p>}
                         {afternoomAppointments.map(renderRow)}
                     </Section>
+                    </>
+                    )}
 
                 </Schedule>
                 

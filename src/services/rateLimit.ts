@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios';
 
-// Texto para o HTTP 429. O header Retry-After não é legível pelo navegador: usa o corpo.
+// Texto para o HTTP 429. Usa o corpo, que traz o mesmo tempo do header Retry-After.
 export function rateLimitMessage(error: unknown): string | undefined {
   if (!isAxiosError(error) || error.response?.status !== 429) {
     return undefined;

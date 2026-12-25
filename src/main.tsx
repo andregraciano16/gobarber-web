@@ -1,3 +1,5 @@
+// Primeiro: vale para os schemas criados nos imports seguintes.
+import './config/zod';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';

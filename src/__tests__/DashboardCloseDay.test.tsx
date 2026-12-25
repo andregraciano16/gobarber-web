@@ -268,12 +268,19 @@ describe('fechar o dia', () => {
     );
   });
 
-  it('sem a agenda carregada, não afirma quantidade', async () => {
+  it('sem a agenda carregada, não oferece fechar', async () => {
     agenda = () => ({ status: 500 });
     await renderDashboard();
-    await open();
 
-    expect(dialog()).toHaveAccessibleDescription(/^Os cortes deste dia que ainda não começaram/);
+    expect(queryDayButton()).not.toBeInTheDocument();
+  });
+
+  it('dia fechado pode ser reaberto mesmo sem a agenda', async () => {
+    closed('2026-12-22');
+    agenda = () => ({ status: 500 });
+    await renderDashboard();
+
+    expect(dayButton()).toHaveTextContent('Reabrir o dia');
   });
 
   it('Voltar não envia nada e devolve o foco', async () => {
