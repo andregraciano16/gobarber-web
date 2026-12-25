@@ -37,7 +37,7 @@ export const Content = styled.div`
 
   form {
  
-    margin: 80px 0;
+    margin: 80px 0 32px;
     width: 340px;
     text-align: center;
     display: flex;
@@ -65,6 +65,22 @@ export const Content = styled.div`
     }
 
   }
+  // Ação perigosa: discreta, separada do formulário.
+  > button {
+    margin-bottom: 48px;
+    padding: 8px;
+    background: transparent;
+    border: 0;
+    color: #f08080;
+    font-size: 14px;
+    text-decoration: underline;
+
+    &:focus-visible {
+      outline: 2px solid #f08080;
+      outline-offset: 2px;
+    }
+  }
+
   > a {
     color: #ff9000;
     display: block;
@@ -82,6 +98,39 @@ export const Content = styled.div`
     &:hover {
       color: ${shade(0.2, '#ff9000')};
     }
+  }
+`;
+
+export const PasswordField = styled.div`
+  margin-top: 24px;
+
+  label {
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  input {
+    width: 100%;
+    padding: 14px 16px;
+    background: #232129;
+    border: 2px solid #232129;
+    border-radius: 10px;
+    color: #f4ede8;
+
+    &:focus {
+      border-color: #ff9000;
+    }
+
+    &[aria-invalid='true'] {
+      border-color: #c53030;
+    }
+  }
+
+  span {
+    display: block;
+    margin-top: 8px;
+    color: #f08080;
+    font-size: 14px;
   }
 `;
 

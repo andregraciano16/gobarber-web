@@ -8,6 +8,7 @@ const ClientNotice = () => (
             <h1>Este painel é só para barbeiros</h1>
             <p>Para agendar um horário, use o aplicativo GoBarber.</p>
             <p>Se você é barbeiro, peça a liberação ao responsável pela barbearia.</p>
+            <p>Para ver seu perfil ou excluir sua conta, clique no seu nome, no topo.</p>
         </Notice>
     </Container>
 );

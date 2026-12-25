@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { FiUser, FiMail, FiLock, FiCamera, FiArrowLeft } from 'react-icons/fi';
 import { FormProvider, useForm } from 'react-hook-form';
@@ -18,6 +18,7 @@ import { isUnauthorized } from '../../services/unauthorized';
 import { Container, Content, AvatarInput } from './styles';
 import { useAuth } from '../../hooks/auth';
 
+import DeleteAccountDialog from './DeleteAccountDialog';
 import { createProfileSchema } from './schema';
 import type { ProfileFormData } from './schema';
 
@@ -55,6 +56,18 @@ const Profile = () => {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const { user, updateUser, updateProfile } = useAuth();
+
+  const [deleting, setDeleting] = useState(false);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const wasDeletingRef = useRef(false);
+
+  // O foco só pode voltar depois que o modal sai da tela.
+  useEffect(() => {
+    if (wasDeletingRef.current && !deleting) {
+      deleteButtonRef.current?.focus();
+    }
+    wasDeletingRef.current = deleting;
+  }, [deleting]);
 
   // Usuário mais recente (o GET pode terminar depois de um upload de avatar).
   const userRef = useRef(user);
@@ -244,7 +257,13 @@ const Profile = () => {
           </form>
           </FormProvider>
 
+          <button type="button" ref={deleteButtonRef} onClick={() => setDeleting(true)}>
+            Excluir minha conta
+          </button>
+
       </Content>
+
+      {deleting && <DeleteAccountDialog onClose={() => setDeleting(false)} />}
 
     </Container>
   );

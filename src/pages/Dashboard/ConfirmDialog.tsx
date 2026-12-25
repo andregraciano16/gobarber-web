@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isAxiosError } from 'axios';
 
@@ -6,7 +6,7 @@ import { isUnauthorized } from '../../services/unauthorized';
 import { rateLimitMessage } from '../../services/rateLimit';
 import { useToast } from '../../hooks/toast';
 import { useAuth } from '../../hooks/auth';
-import { Dialog } from './styles';
+import BaseDialog from './BaseDialog';
 
 // Sem limite, uma requisição pendurada deixaria o diálogo preso.
 const REQUEST_TIMEOUT = 30_000;
@@ -47,14 +47,8 @@ const ConfirmDialog = ({
     const [sending, setSending] = useState(false);
     // O estado só muda no próximo render: a ref barra o clique repetido.
     const sendingRef = useRef(false);
-    const dialogRef = useRef<HTMLDialogElement>(null);
     const titleId = useId();
     const textId = useId();
-
-    useEffect(() => {
-        const dialog = dialogRef.current;
-        if (dialog && !dialog.open) dialog.showModal();
-    }, []);
 
     const handleBack = () => {
         if (!sendingRef.current) onClose('back');
@@ -100,24 +94,12 @@ const ConfirmDialog = ({
     };
 
     return (
-        <Dialog
-            ref={dialogRef}
-            aria-labelledby={titleId}
-            aria-describedby={textId}
-            aria-busy={sending}
-            onCancel={event => {
-                event.preventDefault();
-                handleBack();
-            }}
-            // Impede o Esc já na tecla: o navegador pode ignorar o preventDefault do cancel.
-            onKeyDown={event => {
-                if (event.key === 'Escape' && sendingRef.current) event.preventDefault();
-            }}
-            onClose={() => {
-                // Fechado pelo navegador no meio do envio: reabre.
-                if (sendingRef.current) dialogRef.current?.showModal();
-                else onClose('back');
-            }}
+        <BaseDialog
+            titleId={titleId}
+            textId={textId}
+            busy={sending}
+            busyRef={sendingRef}
+            onDismiss={() => onClose('back')}
         >
             <h2 id={titleId}>{title}</h2>
             {children}
@@ -131,7 +113,7 @@ const ConfirmDialog = ({
                     {sending ? sendingLabel : confirmLabel}
                 </button>
             </footer>
-        </Dialog>
+        </BaseDialog>
     );
 };
 
