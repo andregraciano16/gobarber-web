@@ -28,6 +28,9 @@ interface AuthContextData {
   user: User;
   signIn(credentials: SignInCredentials): Promise<void>;
   signOut(): void;
+  // Chame antes de pedir a exclusão; a função devolvida, quando ela terminar.
+  startAccountDeletion(): () => void;
+  endDeletedAccount(userId: string): void;
   updateUser(user: User): void
   updateProfile(formData: Record<string, string>): Promise<void>;
   // Verdadeiro só enquanto a sessão salva é conferida na abertura do app.
@@ -40,6 +43,10 @@ interface AuthContextData {
 const PROFILE_TIMEOUT = 5_000;
 
 type RequestConfig = InternalAxiosRequestConfig & { retried?: boolean };
+
+function isAccountDeletion(config: InternalAxiosRequestConfig): boolean {
+  return config.method === 'post' && /^\/?profile\/deletion\/?$/.test(config.url ?? '');
+}
 
 const AuthContext = createContext<AuthContextData>({} as AuthContextData);
 
@@ -100,6 +107,9 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
   // Troca de senha em andamento: termina depois de a sessão nova ser aplicada.
   const passwordChangeRef = useRef<Promise<void> | undefined>(undefined);
 
+  // Exclusão em andamento e o token com que foi pedida.
+  const deletionRef = useRef<{ token: string; done: Promise<unknown> }>(undefined);
+
   const applySession = useCallback((session: AuthState, replacedToken?: string) => {
     sessionRef.current = session;
     replacedTokenRef.current = replacedToken;
@@ -129,6 +139,20 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       const authorization = config.headers.get('Authorization');
+
+      // Excluir a conta derruba o token antes do 204: o 401 das outras requisições
+      // dessa sessão espera o fim. Se a exclusão falhar, ele vale normalmente.
+      // A troca de senha fica de fora: a exclusão já espera por ela, e as duas travariam.
+      const deletion = deletionRef.current;
+      if (
+        deletion
+        && !isAccountDeletion(config)
+        && !isProfileUpdate(config)
+        && authorization === `Bearer ${deletion.token}`
+      ) {
+        await deletion.done;
+      }
+
       const session = sessionRef.current;
 
       if (session.token && authorization === `Bearer ${session.token}`) {
@@ -194,6 +218,39 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
     applySession({} as AuthState);
     setCheckingProfile(false);
 
+  }, [applySession]);
+
+  const startAccountDeletion = useCallback(() => {
+    let finish: () => void = () => undefined;
+    const own = new Promise<void>((resolve) => { finish = resolve; });
+    const deletion = {
+      token: sessionRef.current.token,
+      done: Promise.all([deletionRef.current?.done, own]),
+    };
+    deletionRef.current = deletion;
+
+    return () => {
+      finish();
+      deletion.done.then(() => {
+        if (deletionRef.current === deletion) {
+          deletionRef.current = undefined;
+        }
+      });
+    };
+  }, []);
+
+  // Ao contrário do signOut, só encerra o que é da conta excluída: esta ou outra aba
+  // pode ter entrado com outro usuário durante a espera.
+  const endDeletedAccount = useCallback((userId: string) => {
+    if (readStoredSession()?.user.id === userId) {
+      localStorage.removeItem('@GoBarder:token');
+      localStorage.removeItem('@GoBarber:user');
+    }
+
+    if (sessionRef.current.user?.id === userId) {
+      applySession({} as AuthState);
+      setCheckingProfile(false);
+    }
   }, [applySession]);
 
   // requestToken: token vigente quando a requisição foi feita.
@@ -313,7 +370,7 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AuthContext.Provider
-      value = {{ user: data.user, signIn, signOut, updateUser, updateProfile, checkingProfile, refreshProfile }}
+      value = {{ user: data.user, signIn, signOut, startAccountDeletion, endDeletedAccount, updateUser, updateProfile, checkingProfile, refreshProfile }}
     >
       { children }
     </AuthContext.Provider>
