@@ -257,6 +257,11 @@ const Profile = () => {
           </form>
           </FormProvider>
 
+          {/* Em outra aba: sair da tela descartaria o que foi digitado. */}
+          <Link to="/privacidade" target="_blank" rel="noopener">
+            Política de Privacidade
+          </Link>
+
           <button type="button" ref={deleteButtonRef} onClick={() => setDeleting(true)}>
             Excluir minha conta
           </button>

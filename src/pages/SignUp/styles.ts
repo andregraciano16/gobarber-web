@@ -57,6 +57,16 @@ export const AnimationContainer = styled.div`
       line-height: 20px;
     }
 
+    p.privacy {
+      margin: 16px 0 0;
+
+      a {
+        display: inline;
+        margin: 0;
+        text-decoration: underline;
+      }
+    }
+
     a {
       color: #f4ede8;
       display: block;

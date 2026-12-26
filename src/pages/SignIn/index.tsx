@@ -88,6 +88,7 @@ const SignIn = () => {
 
               <Button type="submit">Entrar</Button>
               <Link to="/forgot-password">Esqueci minha senha</Link>
+              <Link to="/privacidade">Política de Privacidade</Link>
             </form>
           </FormProvider>
           <Link to="/signup">

@@ -1,0 +1,17 @@
+/* Licença (Apache 2.0): public/licenses/roboto-slab.txt */
+/* Fontes servidas pelo próprio site: nada é pedido a terceiros. */
+@font-face {
+  font-family: 'Roboto Slab';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/RobotoSlab-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Roboto Slab';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/RobotoSlab-Medium.ttf') format('truetype');
+}

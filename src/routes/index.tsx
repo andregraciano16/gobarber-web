@@ -10,8 +10,15 @@ import ForgotPassword from '../pages/ForgotPassword';
 import DashboardGate from '../pages/Dashboard/DashboardGate';
 import Profile from '../pages/Profile';
 
+import PrivacyPolicy from '../pages/PrivacyPolicy';
+import AccountDeletion from '../pages/AccountDeletion';
+
 const Routes = () => (
   <RouterRoutes>
+    {/* Fora dos guardas: abrem com e sem login. */}
+    <Route path="/privacidade" element={<PrivacyPolicy />} />
+    <Route path="/excluir-conta" element={<AccountDeletion />} />
+
     <Route element={<PublicRoute />}>
       <Route path="/" element={<SignIn />} />
       <Route path="/signup" element={<SignUp />} />

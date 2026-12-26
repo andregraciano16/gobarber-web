@@ -84,12 +84,21 @@ describe('CSP', () => {
     expect(directives['base-uri']).toBe("'self'");
     expect(directives['form-action']).toBe("'self'");
   });
+
+  it('serve fontes e estilos sem terceiros', () => {
+    expect(directives['font-src']).toBe("'self'");
+    expect(directives['style-src']).toBe("'self' 'unsafe-inline'");
+  });
 });
 
 describe('index.html', () => {
-  it('não envia referrer, antes de carregar algo de terceiros', () => {
+  it('não envia referrer, antes de carregar qualquer recurso', () => {
     const referrer = indexHtml.indexOf('<meta name="referrer" content="no-referrer"');
     expect(referrer).toBeGreaterThan(-1);
-    expect(referrer).toBeLessThan(indexHtml.indexOf('<link'));
+    expect(referrer).toBeLessThan(indexHtml.indexOf('<script'));
+  });
+
+  it('não carrega nada do Google', () => {
+    expect(indexHtml).not.toMatch(/googleapis|gstatic|<link/);
   });
 });

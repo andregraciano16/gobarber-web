@@ -10,6 +10,8 @@ const HOW_TO_FIX =
 export const normalizeApiUrl = (value: string | undefined) =>
   (value ?? '').trim().replace(/\/+$/, '');
 
+export const isLocalUrl = (url: string) => LOCAL_HOSTS.includes(new URL(url).hostname);
+
 // Regras do build de produção: lança erro quando a URL não pode ser publicada.
 export function checkApiUrl(value: string | undefined): { origin: string; warnings: string[] } {
   const apiUrl = normalizeApiUrl(value);
