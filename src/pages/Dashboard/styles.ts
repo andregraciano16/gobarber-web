@@ -97,6 +97,10 @@ export const Notice = styled.main`
         color: #f4ede8;
         line-height: 24px;
     }
+
+    a {
+        color: #ff9000;
+    }
 `;
 
 export const Content = styled.main`

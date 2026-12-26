@@ -4,8 +4,8 @@ export function buildCsp(apiOrigin: string): string {
     "default-src 'self'",
     "script-src 'self'",
     // O styled-components cria elementos <style> em tempo de execução.
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    'font-src https://fonts.gstatic.com',
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     `img-src 'self' ${apiOrigin}`,
     `connect-src 'self' ${apiOrigin}`,
     "object-src 'none'",

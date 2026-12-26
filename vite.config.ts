@@ -3,8 +3,10 @@ import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
-import { checkApiUrl } from './src/config/apiUrl.ts';
+import { checkApiUrl, isLocalUrl } from './src/config/apiUrl.ts';
 import { buildCsp } from './src/config/csp.ts';
+import { privacy } from './src/config/privacy.ts';
+import { checkPrivacy } from './src/config/privacyCheck.ts';
 
 // Só no build: o dev segue com a API local e sem CSP (o HMR usa script inline).
 function productionGuard(): Plugin {
@@ -16,7 +18,12 @@ function productionGuard(): Plugin {
     configResolved(config) {
       const { origin, warnings } = checkApiUrl(config.env.VITE_API_URL);
       apiOrigin = origin;
-      warnings.forEach((warning) => config.logger.warn(warning));
+      // Sem prefixo VITE_: a variável vale só no build e não entra no bundle.
+      const privacyWarnings = checkPrivacy(privacy, {
+        local: isLocalUrl(origin),
+        allowDraft: process.env.ALLOW_PRIVACY_DRAFT === 'true',
+      });
+      [...warnings, ...privacyWarnings].forEach((warning) => config.logger.warn(warning));
     },
     transformIndexHtml() {
       return [

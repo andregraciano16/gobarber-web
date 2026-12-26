@@ -118,6 +118,11 @@ const SignUp = () => {
                 placeholder="Senha" />
 
               <Button loading={loading} type="submit">Cadastrar</Button>
+              <p className="privacy">
+                Saiba como usamos seus dados na{' '}
+                {/* Em outra aba: sair da tela descartaria o que foi digitado. */}
+                <Link to="/privacidade" target="_blank" rel="noopener">Política de Privacidade</Link>.
+              </p>
             </form>
           </FormProvider>
 

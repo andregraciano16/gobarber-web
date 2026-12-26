@@ -47,6 +47,8 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         env:
           VITE_API_URL: https://api.example.com
+          # A CI não publica: aceita a política de privacidade ainda em rascunho.
+          ALLOW_PRIVACY_DRAFT: 'true'
         run: yarn build
 
       - name: Conferir que o build falha sem VITE_API_URL
@@ -58,3 +60,17 @@ jobs:
           fi
           cat "$RUNNER_TEMP/sem-api.log"
           grep -F "VITE_API_URL não definida" "$RUNNER_TEMP/sem-api.log"
+
+      - name: Conferir que o build falha com a política incompleta
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        env:
+          VITE_API_URL: https://api.example.com
+        run: |
+          # Esvazia um campo, para a prova valer também depois do preenchimento.
+          sed -i "s/^  contato: .*/  contato: '',/" src/config/privacy.ts
+          if yarn vite build > "$RUNNER_TEMP/rascunho.log" 2>&1; then
+            echo "O build deveria ter falhado com a política incompleta."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/rascunho.log"
+          grep -F "Política de privacidade incompleta" "$RUNNER_TEMP/rascunho.log"
